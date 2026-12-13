@@ -32,7 +32,6 @@ final class PlanType extends AbstractType
             ->add('precio', MoneyType::class, [
                 'label' => 'Precio (USD)',
                 'currency' => 'USD',
-                'divisor' => 100,
                 'grouping' => true,
                 'constraints' => [
                     new Assert\NotBlank(

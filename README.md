@@ -7,25 +7,11 @@
 
 ---
 
-## 🌐 APLICACIÓN WEB PÚBLICA
+## Estado y acceso local
 
-### 🚀 [¡ABRIR PET CONCIERGE CORE!](https://proyectoingwebpet-production.up.railway.app)
+Railway está fuera de servicio por el vencimiento del período de prueba. El repositorio sigue disponible en [GitHub](https://github.com/NaimC06/ProyectoIngWebPet).
 
-**Enlace directo:** https://proyectoingwebpet-production.up.railway.app
-
-**Repositorio GitHub:** https://github.com/NaimC06/ProyectoIngWebPet
-
-| Información | Detalle |
-|---|---|
-| Proyecto | Pet Concierge Core |
-| Framework | Symfony 7.4 |
-| Arquitectura | MVC |
-| Base de datos | SQLite |
-| Hosting | Railway |
-| Control de versiones | Git y GitHub |
-| Estado | Aplicación desplegada públicamente |
-
-> La aplicación está alojada en Railway y puede consultarse desde internet sin ejecutar un servidor local.
+El administrador puede abrir `/admin/core` en la aplicación local. La [guía del Core](docs/CORE_DEFENSA.md) explica indicadores, fórmulas y pruebas.
 
 ---
 
@@ -170,6 +156,7 @@ El acceso está protegido mediante el rol `ROLE_ADMIN`.
 | Módulo | Ruta | Función |
 |---|---|---|
 | Dashboard | `/admin` | Visualización de indicadores |
+| Core analítico | `/admin/core` | Estadísticas, riesgos y simulaciones |
 | Usuarios | `/admin/usuarios` | Administración de usuarios |
 | Perros | `/admin/perros` | Administración de mascotas y propietarios |
 | Planes | `/admin/planes` | Gestión de planes prepagados |
@@ -282,13 +269,7 @@ El repositorio contiene:
 
 #### Despliegue público
 
-Se utilizó **Railway** para alojar la aplicación.
-
-**[Abrir aplicación en Railway](https://proyectoingwebpet-production.up.railway.app)**
-
-El entorno utiliza Symfony, PHP y SQLite con almacenamiento persistente mediante un volumen.
-
-De esta manera, la aplicación puede ejecutarse desde internet sin depender del servidor local del desarrollador.
+El despliegue Railway está fuera de servicio por el vencimiento del período de prueba. El Core puede ejecutarse localmente siguiendo las instrucciones de este documento.
 
 ---
 
@@ -421,7 +402,7 @@ http://127.0.0.1:8000
 
 Esta dirección funciona únicamente en el equipo local.
 
-Para acceder desde internet, utilizar la URL pública de Railway indicada al inicio del documento.
+La instancia anterior de Railway está fuera de servicio.
 
 ---
 
@@ -499,7 +480,7 @@ Durante la demostración se explican los tres requisitos obligatorios:
 
 **2. Relaciones entre tablas mediante dropdowns.**
 
-**3. Versionamiento Git y aplicación desplegada.**
+**3. Versionamiento Git y estado del despliegue.**
 
 ---
 
@@ -515,6 +496,6 @@ El proyecto se concentra en la gestión y validación de información. Funcional
 
 **Proyecto de Ingeniería Web — Administración MVC con Symfony 7.4**
 
-🌐 **Web pública:** https://proyectoingwebpet-production.up.railway.app
+🌐 **Railway:** fuera de servicio por vencimiento del período de prueba.
 
 💻 **Repositorio:** https://github.com/NaimC06/ProyectoIngWebPet

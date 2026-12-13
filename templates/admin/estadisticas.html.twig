@@ -215,7 +215,7 @@
         </h3>
 
         <p class="admin-panel__subtitle">
-            Suma de precios de todos los planes asignados (tarifas demo)
+            Suma nominal de precios actuales de planes asignados
         </p>
 
         <div class="admin-pending">
@@ -225,7 +225,12 @@
             </div>
 
             <div class="admin-pending__row">
-                <span>Plan más utilizado</span>
+                <span>Valor nominal vigente</span>
+                <strong>${{ dashboard.financiero.valorVigente|number_format(2, ".", ",") }} USD</strong>
+            </div>
+
+            <div class="admin-pending__row">
+                <span>Plan más utilizado entre los vigentes</span>
                 <strong>{{ dashboard.financiero.planMasUtilizado }}</strong>
             </div>
 
@@ -241,7 +246,7 @@
         </div>
 
         <p class="admin-panel__hint">
-            Los valores corresponden a tarifas de demostración. No representan ingresos cobrados.
+            Los valores son nominales y no representan ingresos cobrados.
         </p>
 
     </article>
@@ -253,21 +258,21 @@
         </h3>
 
         <p class="admin-panel__subtitle">
-            Porcentaje por plan entre los clientes suscritos
+            Porcentaje por plan entre las suscripciones vigentes
         </p>
 
         <div class="admin-bars">
-            {% for plan, count in dashboard.financiero.planesDistribucion ?? {} %}
+            {% for plan, count in dashboard.financiero.planesDistribucion %}
             <div class="admin-bars__item">
                 <div class="admin-bars__label">
                     <span>{{ plan }}</span>
-                    <strong>{{ count }} ({{ dashboard.usuarios.clientes > 0 ? (count * 100 / dashboard.usuarios.clientes)|round(1) : 0 }}%)</strong>
+                    <strong>{{ count }} ({{ dashboard.general.suscripcionesActivas > 0 ? (count * 100 / dashboard.general.suscripcionesActivas)|round(1) : 0 }}%)</strong>
                 </div>
 
                 <div class="admin-bars__track">
                     <div
                         class="admin-bars__fill"
-                        style="width: {{ dashboard.usuarios.clientes > 0 ? (count * 100 / dashboard.usuarios.clientes) : 0 }}%"
+                        style="width: {{ dashboard.general.suscripcionesActivas > 0 ? (count * 100 / dashboard.general.suscripcionesActivas) : 0 }}%"
                     ></div>
                 </div>
             </div>
@@ -315,7 +320,7 @@
 
             <div class="admin-pending__row">
                 <span>En curso</span>
-                <strong>{{ dashboard.operativo.en_curso ?? 0 }}</strong>
+                <strong>{{ dashboard.operativo.enCurso }}</strong>
             </div>
 
             <div class="admin-pending__row">

@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Core\CoreEngine;
 use App\Repository\UsuarioRepository;
 use App\Repository\PlanRepository;
 use App\Repository\SuscripcionRepository;
@@ -15,7 +16,8 @@ final class AnalisisService
         private readonly PlanRepository $planes,
         private readonly SuscripcionRepository $suscripciones,
         private readonly PaseoRepository $paseos,
-        private readonly PerroRepository $perros
+        private readonly PerroRepository $perros,
+        private readonly CoreEngine $core
     ) {
     }
 
@@ -78,67 +80,31 @@ final class AnalisisService
     public function obtenerEstadisticasDashboard(): array
     {
         $resumen = $this->obtenerResumenInicial();
-        
-        // Financiero
-        $todasSuscripciones = $this->suscripciones->findAll();
-        $valorTotalSuscripciones = 0;
-        $planesContador = [];
-        $clientesConPlan = 0;
-
-        foreach ($todasSuscripciones as $sus) {
-            $valorTotalSuscripciones += (float) $sus->getPlan()->getPrecio();
-            $nombrePlan = $sus->getPlan()->getNombre();
-            $planesContador[$nombrePlan] = ($planesContador[$nombrePlan] ?? 0) + 1;
-            if ($sus->getEstado() === 'activa') {
-                $clientesConPlan++;
-            }
-        }
-
-        $planMasUtilizado = !empty($planesContador) 
-            ? array_search(max($planesContador), $planesContador) 
-            : 'N/A';
-
-        // Operativo
-        $todosPaseos = $this->paseos->findAll();
-        $totalPaseos = count($todosPaseos);
-        $completados = 0;
-        $programados = 0;
-        $cancelados = 0;
-        $cargaPaseadores = [];
-
-        foreach ($todosPaseos as $paseo) {
-            switch ($paseo->getEstado()) {
-                case 'completado': $completados++; break;
-                case 'programado': $programados++; break;
-                case 'cancelado': $cancelados++; break;
-            }
-            if ($paseo->getPaseador()) {
-                $p = $paseo->getPaseador()->getNombreCompleto();
-                $cargaPaseadores[$p] = ($cargaPaseadores[$p] ?? 0) + 1;
-            }
-        }
-
+        $datos = $this->core->calcular();
+        $planes = $datos['planesVigentes'];
         return [
             'usuarios' => $resumen,
             'financiero' => [
-                'valorTotal' => $valorTotalSuscripciones,
-                'clientesSuscritos' => $clientesConPlan,
-                'planMasUtilizado' => $planMasUtilizado,
-                'porcentajeSuscritos' => $resumen['clientes'] > 0 
-                    ? round($clientesConPlan * 100 / $resumen['clientes'], 1) 
-                    : 0,
+                'valorTotal' => $datos['valorNominal'],
+                'valorVigente' => $datos['valorNominalVigente'],
+                'clientesSuscritos' => $datos['clientesVigentes'],
+                'planesDistribucion' => $planes,
+                'planMasUtilizado' => $planes ? array_search(max($planes), $planes, true) : 'N/A',
+                'porcentajeSuscritos' => $resumen['clientes'] > 0
+                    ? round($datos['clientesVigentes'] * 100 / $resumen['clientes'], 1) : 0,
             ],
             'operativo' => [
-                'totalPaseos' => $totalPaseos,
-                'completados' => $completados,
-                'programados' => $programados,
-                'cancelados' => $cancelados,
-                'cargaPaseadores' => $cargaPaseadores,
+                'totalPaseos' => $datos['totalPaseos'],
+                'completados' => $datos['estados']['completado'],
+                'programados' => $datos['estados']['programado'],
+                'enCurso' => $datos['estados']['en_curso'],
+                'cancelados' => $datos['estados']['cancelado'],
+                'cargaPaseadores' => $datos['carga'],
             ],
             'general' => [
                 'totalPerros' => count($this->perros->findAll()),
-                'suscripcionesActivas' => $clientesConPlan,
-            ]
+                'suscripcionesActivas' => $datos['suscripcionesVigentes'],
+            ],
         ];
     }
 
@@ -149,51 +115,42 @@ final class AnalisisService
 
         if ($mes && $anio) {
             $filtrados = array_filter($todosPaseos, function($p) use ($mes, $anio) {
-                return $p->getFechaHora()->format('m') === $mes 
+                return $p->getFechaHora() && $p->getFechaHora()->format('m') === $mes
                     && $p->getFechaHora()->format('Y') === $anio;
             });
         }
 
-        $stats = ['completado' => 0, 'programado' => 0, 'cancelado' => 0];
+        $stats = ['completado' => 0, 'programado' => 0, 'en_curso' => 0, 'cancelado' => 0];
         foreach ($filtrados as $p) {
             $stats[$p->getEstado()] = ($stats[$p->getEstado()] ?? 0) + 1;
         }
 
+        $datos = $this->core->calcular();
         return [
             'periodo' => ['mes' => $mes, 'anio' => $anio],
             'total' => count($filtrados),
             'porEstados' => $stats,
-            'usuariosConPlan' => count($this->suscripciones->findBy(['estado' => 'activa'])),
-            'usuariosSinPlan' => $this->obtenerResumenInicial()['clientes'] - count($this->suscripciones->findBy(['estado' => 'activa'])),
+            'usuariosConPlan' => $datos['clientesVigentes'],
+            'usuariosSinPlan' => $datos['sinPlan'],
         ];
     }
 
     public function obtenerAnalisisRiesgos(): array
     {
-        $riesgos = [];
-        $ahora = new \DateTimeImmutable();
-
-        // 1. Suscripciones próximas a vencer (7 días)
-        $vencimientos = $this->suscripciones->findAll();
-        $proximosVencer = array_filter($vencimientos, function($s) use ($ahora) {
-            $diff = $ahora->diff($s->getFechaFin());
-            return $s->getEstado() === 'activa' && $diff->days <= 7 && $diff->invert === 0;
-        });
-        $riesgos['vencimientos'] = [
-            'valor' => count($proximosVencer),
-            'nivel' => count($proximosVencer) > 3 ? 'alto' : 'medio',
-            'descripcion' => 'Suscripciones que vencen en menos de 7 días'
+        $datos = $this->core->calcular();
+        $vencimientos = count(array_filter($datos['alertas'], fn ($a) => $a['codigo'] === 'VENCIMIENTO'));
+        $sinPlan = $datos['sinPlan'];
+        return [
+            'vencimientos' => [
+                'valor' => $vencimientos,
+                'nivel' => $vencimientos > 3 ? 'alto' : 'medio',
+                'descripcion' => 'Suscripciones vigentes que vencen en siete días o menos',
+            ],
+            'sinPlan' => [
+                'valor' => $sinPlan,
+                'nivel' => $sinPlan > 2 ? 'medio' : 'bajo',
+                'descripcion' => 'Clientes registrados sin suscripción vigente',
+            ],
         ];
-
-        // 2. Clientes sin plan
-        $totalClientes = $this->obtenerResumenInicial()['clientes'];
-        $conPlan = count($this->suscripciones->findBy(['estado' => 'activa']));
-        $riesgos['sinPlan'] = [
-            'valor' => $totalClientes - $conPlan,
-            'nivel' => ($totalClientes - $conPlan) > 2 ? 'medio' : 'bajo',
-            'descripcion' => 'Clientes registrados sin suscripción activa'
-        ];
-
-        return $riesgos;
     }
 }

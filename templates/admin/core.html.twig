@@ -1,0 +1,32 @@
+{% extends "admin/base.html.twig" %}
+{% block admin_content %}
+<h1>Core analítico</h1>
+<p>Datos operativos y de demostración mezclados; las renovaciones demo se identifican por las cuentas @petconcierge.test. Corte de vigencia: {{ core.fecha }}. Los importes son valores nominales, no pagos.</p>
+<form method="get"><label>Desde <input type="date" name="desde" value="{{ desde }}"></label> <label>Hasta <input type="date" name="hasta" value="{{ hasta }}"></label> <button type="submit">Filtrar paseos</button></form>
+<p>El filtro afecta paseos y carga; usuarios y suscripciones corresponden al corte actual.</p>
+<h2>Estadísticas</h2>
+<section class="admin-dashboard__analytics">
+<article class="admin-panel"><h3>Clientes registrados</h3><strong>{{ core.roles.clientes }}</strong></article>
+<article class="admin-panel"><h3>Clientes con plan vigente</h3><strong>{{ core.clientesVigentes }} / {{ core.roles.clientes }}</strong><p>{{ core.porcentajeClientes is null ? 'Sin datos' : core.porcentajeClientes|number_format(1) ~ ' %' }}</p></article>
+<article class="admin-panel"><h3>Paseos observados</h3><strong>{{ core.totalPaseos }}</strong></article>
+</section>
+<p>Usuarios: {{ core.totalUsuarios }} · Clientes: {{ core.roles.clientes }} · Paseadores: {{ core.roles.paseadores }} · Administradores: {{ core.roles.administradores }}</p>
+<p>Clientes únicos con plan vigente: {{ core.clientesVigentes }} de {{ core.roles.clientes }} ({{ core.porcentajeClientes is null ? 'sin datos' : core.porcentajeClientes|number_format(1) ~ ' %' }}) · Suscripciones vigentes: {{ core.suscripcionesVigentes }} · Sin plan: {{ core.sinPlan }}</p>
+<p>Valor nominal histórico de planes asignados: ${{ core.valorNominal|number_format(2) }} (precios actuales, no ingresos cobrados).</p>
+<p>Valor nominal vigente: ${{ core.valorNominalVigente|number_format(2) }}. No existe módulo de pagos.</p>
+<h3>Planes vigentes · N={{ core.suscripcionesVigentes }}</h3><ul>{% for nombre, total in core.planesVigentes %}<li>{{ nombre }}: {{ total }}</li>{% else %}<li>Sin datos</li>{% endfor %}</ul>
+<h3>Paseos por estado · N={{ core.totalPaseos }}</h3>
+<div class="admin-bars">{% for estado, total in core.estados %}<div class="admin-bars__item"><div class="admin-bars__label"><span>{{ estado }}</span><strong>{{ total }}</strong></div><div class="admin-bars__track"><div class="admin-bars__fill" style="width: {{ core.totalPaseos ? (100 * total / core.totalPaseos) : 0 }}%"></div></div></div>{% endfor %}</div>
+<h3>Carga por paseador</h3><ul>{% for nombre, total in core.carga %}<li>{{ nombre }}: {{ total }}</li>{% else %}<li>Sin datos</li>{% endfor %}</ul>
+{% if core.estadisticaCarga.n %}<p>Media: {{ core.estadisticaCarga.media|number_format(2) }} · Mediana: {{ core.estadisticaCarga.mediana|number_format(2) }} · Desviación poblacional: {{ core.estadisticaCarga.desviacion|number_format(2) }} · N={{ core.estadisticaCarga.n }}</p>{% endif %}
+<h2>Frecuencias históricas</h2><p>De {{ core.cerrados }} paseos cerrados: cancelados {{ core.cancelacion is null ? 'sin datos' : (core.cancelacion * 100)|number_format(1) ~ '%' }}, completados {{ core.completado is null ? 'sin datos' : (core.completado * 100)|number_format(1) ~ '%' }}. Frecuencias históricas, no predicciones validadas. {% if core.cerrados < 30 %}Muestra pequeña: interpretar con cautela.{% endif %}</p>
+<h2>Demanda mensual y proyecciones</h2><ul>{% for mes, total in core.mensual %}<li>{{ mes }}: {{ total }}</li>{% else %}<li>Sin datos</li>{% endfor %}</ul>
+{% if core.pronostico.disponible %}<p>{{ core.pronostico.metodo }}. Error absoluto en el último mes: {{ core.pronostico.error|number_format(2) }}. Escenario mensual: {{ core.pronostico.escenario[0]|number_format(1) }}–{{ core.pronostico.escenario[1]|number_format(1) }}.</p><ul>{% for dias, valor in core.pronostico.horizontes %}<li>{{ dias }} días: {{ valor|number_format(1) }} paseos estimados</li>{% endfor %}</ul>{% else %}<p>{{ core.pronostico.motivo }}</p>{% endif %}
+<p>Altas de clientes y suscripciones: no disponible por falta de historial fiable y suficiente.</p>
+<p>Los horizontes de 30/60/90 días aproximan uno/dos/tres meses. El ±20 % es sensibilidad, no intervalo de confianza.</p>
+<h2>Simulación</h2>{% if core.simulacion %}<p>Poisson, capacidad hipotética 20 paseos/mes; {{ core.simulacion.iteraciones }} iteraciones, semilla {{ core.simulacion.semilla }}. Media {{ core.simulacion.media|number_format(2) }}, percentiles 5–95: {{ core.simulacion.p05 }}–{{ core.simulacion.p95 }}; supera la capacidad: {{ (100 * core.simulacion.probabilidadExceso)|number_format(1) }} %. Es un escenario, no una predicción validada.</p>{% else %}<p>Muestra insuficiente para simular una demanda basada en el historial.</p>{% endif %}
+<h2>DEMONSTRACIÓN: serie sintética separada</h2><p>Seis observaciones ficticias fijas para enseñar el método, sin relación con usuarios ni paseos registrados. El filtro no afecta este ejemplo.</p><ul>{% for mes, total in demo.serie %}<li>{{ mes }}: {{ total }} paseos ficticios</li>{% endfor %}</ul>
+<p>Media mensual {{ demo.pronostico.horizontes[30]|number_format(2) }}; escenarios pesimista/base/optimista: {{ demo.pronostico.escenario[0]|number_format(2) }} / {{ demo.pronostico.horizontes[30]|number_format(2) }} / {{ demo.pronostico.escenario[1]|number_format(2) }}. Error absoluto de validación: {{ demo.pronostico.error|number_format(2) }}. Proyecciones acumuladas: 30 días {{ demo.pronostico.horizontes[30]|number_format(1) }}, 60 días {{ demo.pronostico.horizontes[60]|number_format(1) }}, 90 días {{ demo.pronostico.horizontes[90]|number_format(1) }}.</p>
+<p>Con hipótesis Poisson de tasa constante e independencia, probabilidad teórica de superar la capacidad hipotética de {{ demo.capacidad }}: {{ (100 * demo.exceso)|number_format(1) }} %. Monte Carlo: {{ demo.simulacion.iteraciones }} iteraciones, semilla {{ demo.simulacion.semilla }}, media {{ demo.simulacion.media|number_format(2) }}, percentiles 5–95 {{ demo.simulacion.p05 }}–{{ demo.simulacion.p95 }}, exceso {{ (100 * demo.simulacion.probabilidadExceso)|number_format(1) }} %. No es una predicción validada.</p>
+<h2>Riesgos</h2><ul>{% for a in core.alertas %}<li><strong>{{ a.codigo }} ({{ a.nivel }})</strong> · {{ a.fecha }} · {{ a.evidencia }} · Umbral: {{ a.umbral }}. {{ a.explicacion }}. {{ a.accion }}</li>{% else %}<li>No se activaron reglas.</li>{% endfor %}</ul>
+{% endblock %}
