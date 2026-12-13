@@ -13,6 +13,12 @@ La semilla usa `Random\Engine\Mt19937`, los meses se calculan desde el primer d�
 
 Una clave generada aleatoriamente se muestra una sola vez, o puede suministrarse mediante `CORE_DEMO_PASSWORD`; solo el hash llega a la base demo. Si los parámetros coinciden, repetir el comando conserva el conjunto; si cambian, se rechaza. No hay opción destructiva de recreación. Las contraseñas e identidades de la base REAL nunca se copian. El comando de recuperación de clave solo funciona con modo demo y `var/core_demo.db`.
 
+## Foto actual y renovaciones
+
+Con `CORE_DATA_MODE=demo` y la conexión exacta a `var/core_demo.db`, `app:core:demo:renovar --cantidad=8 --dry-run` valida sin modificar datos; sin `--dry-run` realiza un respaldo SQLite verificado antes de comenzar una transacción. Selecciona clientes distintos con perro y sin períodos solapados, inserta suscripciones de 30 días inclusivos y guarda su procedencia en `core_demo_renovaciones`. Si ya existen, valida y no duplica. Ante historial obsoleto, cantidad distinta o datos inconsistentes, se detiene. Los marcadores actuales se distinguen de los meses históricos y nunca se incorporan al entrenamiento.
+
+En la ejecución de referencia del 12/12/2026 se conservaron 120 inicios históricos y 375 paseos y se añadieron ocho renovaciones actuales. Los indicadores del panel se calculan dinámicamente; las cifras son sintéticas y no son ingresos.
+
 ## Fuentes y fórmulas
 
 - Clientes: altas registradas en la tabla demo. Inicios de suscripciones: `fecha_inicio`; no representan adquisiciones ni ventas. Servicios: paseos con estado completado agrupados por `fecha_hora` programada, no por finalización efectiva.
@@ -24,7 +30,7 @@ Una clave generada aleatoriamente se muestra una sola vez, o puede suministrarse
 ## Verificación y demostración de cinco minutos
 
 1. Explicar que REAL y DEMO son bases separadas y que las proyecciones demo son sintéticas.
-2. Crear la demo y mostrar su banner, semilla, 15 meses y totales. Para 15 meses y semilla 42 el generador crea 60 clientes, 120 suscripciones y 375 paseos; el rango avanza con el calendario.
+2. Mostrar el banner, semilla, 15 meses cerrados y la foto actual. Para 15 meses y semilla 42 el generador crea 60 clientes, 120 suscripciones históricas y 375 paseos; las renovaciones actuales se muestran aparte.
 3. Mostrar series y comparar error del promedio con la referencia ingenua; la proyección no es una venta ni garantía.
 4. Explicar Poisson y percentiles Monte Carlo como escenarios sobre capacidad hipotética.
 5. Volver a REAL y mostrar que sigue indicando historial insuficiente.

@@ -48,6 +48,7 @@ final class CoreEngine
             }
         }
         $clientes = [];
+        $clientesConSaldo = [];
         $activos = 0;
         $planes = [];
         $planesVigentes = [];
@@ -73,7 +74,11 @@ final class CoreEngine
                 $planesVigentes[$nombre] = ($planesVigentes[$nombre] ?? 0) + 1;
                 $nominalVigente += (float) $plan->getPrecio();
                 if (in_array('ROLE_CLIENTE', $usuario->getRoles(), true)) {
-                    $clientes[$usuario->getId() ?? spl_object_id($usuario)] = true;
+                    $claveCliente = $usuario->getId() ?? spl_object_id($usuario);
+                    $clientes[$claveCliente] = true;
+                    if ($s->puedeUtilizarPaseos($hoy)) {
+                        $clientesConSaldo[$claveCliente] = true;
+                    }
                 }
             }
         }
@@ -138,6 +143,7 @@ final class CoreEngine
             'roles' => $roles,
             'totalUsuarios' => count($usuarios),
             'clientesVigentes' => count($clientes),
+            'clientesConSaldo' => count($clientesConSaldo),
             'porcentajeClientes' => $roles['clientes'] > 0 ? 100 * count($clientes) / $roles['clientes'] : null,
             'suscripcionesVigentes' => $activos,
             'sinPlan' => $sinPlan,

@@ -65,6 +65,11 @@ final class OrigenDemo
         $meta['suscripciones'] = (int) $this->conexion->fetchOne('SELECT count(*) FROM suscripcion');
         $meta['paseos'] = (int) $this->conexion->fetchOne('SELECT count(*) FROM paseo');
         $meta['usuarios'] = (int) $this->conexion->fetchOne('SELECT count(*) FROM usuario');
+        $meta['historicas'] = (int) $this->conexion->fetchOne("SELECT count(*) FROM suscripcion WHERE substr(fecha_inicio, 1, 7) BETWEEN ? AND ?", [$meta['mes_desde'], $meta['mes_hasta']]);
+        $tablaRenovaciones = (bool) $this->conexion->fetchOne("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='core_demo_renovaciones'");
+        $periodoActual = (new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil')))->format('Y-m');
+        $meta['renovacionesActuales'] = $tablaRenovaciones
+            ? (int) $this->conexion->fetchOne('SELECT count(*) FROM core_demo_renovaciones WHERE periodo=?', [$periodoActual]) : 0;
         $meta['lista_meses'] = $meses;
         return $meta;
     }

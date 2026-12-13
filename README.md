@@ -78,6 +78,21 @@ php bin/console app:core:demo:crear --meses=15 --seed=42
 
 La primera ejecución genera una clave aleatoria para `admin@core-demo.test` y la muestra una sola vez; otra ejecución con los mismos parámetros no duplica datos. También puede definir `CORE_DEMO_PASSWORD` antes de crearla. Si la base existe con otra semilla, período o versión, el comando se detiene sin reemplazarla. No se incluye una opción para borrar o recrear la demo.
 
+## Renovaciones sintéticas y foto actual
+
+Las series usan únicamente los 15 meses cerrados del manifiesto. La foto de hoy incorpora renovaciones sintéticas trazadas en `core_demo_renovaciones`: son registros aparte, no entran a las series históricas. En la demo inicial de 15 meses hay 120 inicios históricos; la renovación controlada añade hasta ocho planes actuales, sin modificar los existentes. Son datos ficticios y el valor nominal no equivale a pagos.
+
+Con el servidor detenido, seleccionar la base demo y verificar primero sin escribir:
+
+```powershell
+$env:DATABASE_URL = 'sqlite:///%kernel.project_dir%/var/core_demo.db'
+$env:CORE_DATA_MODE = 'demo'
+php bin/console app:core:demo:renovar --cantidad=8 --dry-run
+php bin/console app:core:demo:renovar --cantidad=8
+```
+
+El segundo comando crea y comprueba un respaldo SQLite antes de escribir, selecciona clientes sin solapamientos y usa una transacción. Una repetición no duplica renovaciones. Si cambia el mes y la cobertura queda obsoleta, o si hay datos inconsistentes, se detiene para revisión; no modifica la base REAL. Para mostrar `/admin/core`, continuar con el servidor local indicado abajo. Los riesgos se calculan en [Riesgos.php](src/Core/Risk/Riesgos.php); los planes vigentes y el saldo disponible son indicadores distintos.
+
 Para entrar en modo DEMO, en PowerShell:
 
 ```powershell
@@ -119,3 +134,9 @@ Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-
 ## Limitaciones y trabajo futuro
 
 La calidad y representatividad dependen de los registros y su procedencia. El sistema no guarda una fecha fiable de alta de clientes ni pagos, precios históricos, cobertura completa o capacidad real. Los umbrales son académicos. Antes de pronosticar datos reales se necesita trazabilidad de origen, cobertura temporal y validación con más períodos. No hay IA predictiva ni promesa de precisión.
+
+## Siguiente fase: publicación web
+
+Antes de publicar: comprobar PHP 8.4 y extensiones requeridas, Composer y assets; configurar variables y secretos fuera del repositorio; usar HTTPS y verificar autenticación, roles y rutas; respaldar y usar almacenamiento persistente para SQLite (el disco efímero puede perder datos); aplicar migraciones solo a un entorno nuevo o con respaldo y plan revisado; mantener DEMO claramente separada de producción y comprobar lints y pruebas. Railway continúa offline por vencimiento del período de prueba; no se ha desplegado ni configurado DNS.
+
+El [guion de defensa de cinco minutos](docs/CORE_GUION_DEFENSA.md) resume el recorrido y preguntas habituales.

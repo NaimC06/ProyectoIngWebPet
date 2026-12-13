@@ -35,7 +35,8 @@ final class DemoPersistenteTest extends WebTestCase
         self::assertSame(15, count($meta['lista_meses']));
         $series = $origen->series($meta);
         self::assertSame($meta['clientes'], array_sum($series['clientes']));
-        self::assertSame($meta['suscripciones'], array_sum($series['suscripciones']));
+        self::assertSame($meta['historicas'], array_sum($series['suscripciones']));
+        self::assertSame($meta['historicas'] + $meta['renovacionesActuales'], $meta['suscripciones']);
         self::assertSame((int) $conexion->fetchOne("SELECT count(*) FROM paseo WHERE estado = 'completado'"), array_sum($series['paseos']));
         foreach ($series as $datos) {
             self::assertTrue((new SeriesTemporales(new Pronostico()))->evaluar($datos, true)['pronostico']['disponible']);
@@ -49,7 +50,18 @@ final class DemoPersistenteTest extends WebTestCase
         $client->request('GET', '/admin/core');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('ESCENARIO SINTÉTICO. DATOS PRECARGADOS PARA DOCENCIA', $client->getResponse()->getContent());
-        self::assertStringContainsString('Clientes 60, suscripciones 120, paseos 375', $client->getResponse()->getContent());
+        self::assertStringContainsString('Clientes '.$meta['clientes'].', suscripciones '.$meta['suscripciones'].', paseos '.$meta['paseos'], $client->getResponse()->getContent());
+        self::assertStringContainsString('meses cerrados, '.$meta['historicas'].' inicios sintéticos', $client->getResponse()->getContent());
+        $dia = (new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil')))->format('Y-m-d');
+        $vigentes = (int) $conexion->fetchOne("SELECT count(*) FROM suscripcion WHERE estado='activa' AND fecha_inicio<=? AND fecha_fin>=?", [$dia, $dia]);
+        $unicos = (int) $conexion->fetchOne("SELECT count(DISTINCT usuario_id) FROM suscripcion WHERE estado='activa' AND fecha_inicio<=? AND fecha_fin>=?", [$dia, $dia]);
+        self::assertStringContainsString('Suscripciones vigentes: '.$vigentes, $client->getResponse()->getContent());
+        self::assertStringContainsString('Renovaciones sintéticas del mes actual: '.$meta['renovacionesActuales'], $client->getResponse()->getContent());
+        $client->request('GET', '/admin');
+        self::assertResponseIsSuccessful();
+        $tarjetas = $client->getCrawler()->filter('.admin-stat')->each(fn ($n) => trim($n->text()));
+        self::assertTrue((bool) array_filter($tarjetas, fn ($t) => str_contains($t, 'Clientes con plan activo '.$unicos.' ')));
+        self::assertTrue((bool) array_filter($tarjetas, fn ($t) => str_contains($t, 'Suscripciones activas '.$vigentes.' ')));
         $cliente = static::getContainer()->get(UsuarioRepository::class)->findOneBy(['email' => 'cliente1@core-demo.test']);
         $client->loginUser($cliente);
         $client->request('GET', '/admin/core');

@@ -15,8 +15,11 @@
     <article class="admin-panel"><h3>Clientes únicos con plan vigente</h3><strong>{{ core.clientesVigentes }} / {{ core.roles.clientes }}</strong><p>{{ core.porcentajeClientes is null ? 'Sin datos' : core.porcentajeClientes|number_format(1) ~ ' %' }}</p></article>
     <article class="admin-panel"><h3>Paseos en el período</h3><strong>{{ core.totalPaseos }}</strong></article>
 </section>
-<section class="admin-panel"><h2>Suscripciones y planes</h2>
+<section class="admin-panel"><h2>Suscripciones y planes · foto actual</h2>
     <p>Suscripciones vigentes: {{ core.suscripcionesVigentes }} · Clientes sin plan vigente: {{ core.sinPlan }}. Vigencia no depende del saldo de paseos.</p>
+    <p>Clientes únicos con paseos disponibles: {{ core.clientesConSaldo }}. Una suscripción puede estar vigente aunque haya agotado el saldo.</p>
+    <p>Suscripciones vigentes que vencen en los próximos 7 días: {{ core.alertas|filter(a => a.codigo == 'VENCIMIENTO')|length }}.</p>
+    {% if core.modo == 'demo' %}<p><strong>Historial: {{ core.demo.meta.meses }} meses cerrados, {{ core.demo.meta.historicas }} inicios sintéticos</strong> · Renovaciones sintéticas del mes actual: {{ core.demo.meta.renovacionesActuales }} · Total acumulado en la DEMO: {{ core.demo.meta.suscripciones }} suscripciones.</p>{% endif %}
     <p>Valor nominal histórico: ${{ core.valorNominal|number_format(2) }} · Vigente: ${{ core.valorNominalVigente|number_format(2) }}. Suman precios actuales, no facturación ni pagos; no hay precios históricos.</p>
     <h3>Distribución de planes vigentes · N={{ core.suscripcionesVigentes }} suscripciones</h3>
     <ul>{% for nombre, total in core.planesVigentes %}<li>{{ nombre }}: {{ total }}</li>{% else %}<li>Sin datos</li>{% endfor %}</ul>
