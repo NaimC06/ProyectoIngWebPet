@@ -20,6 +20,7 @@
     <p>Clientes únicos con paseos disponibles: {{ core.clientesConSaldo }}. Una suscripción puede estar vigente aunque haya agotado el saldo.</p>
     <p>Suscripciones vigentes que vencen en los próximos 7 días: {{ core.alertas|filter(a => a.codigo == 'VENCIMIENTO')|length }}.</p>
     {% if core.modo == 'demo' %}<p><strong>Historial: {{ core.demo.meta.meses }} meses cerrados, {{ core.demo.meta.historicas }} inicios sintéticos</strong> · Renovaciones sintéticas del mes actual: {{ core.demo.meta.renovacionesActuales }} · Total acumulado en la DEMO: {{ core.demo.meta.suscripciones }} suscripciones.</p>{% endif %}
+    {% if core.modo == 'demo' and core.demo.meta.continuidadValida %}<p><strong>Cobertura de la demostración:</strong> {{ core.demo.meta.ciclosIniciales }} renovaciones del primer ciclo (12/12/2026–10/01/2027) y {{ core.demo.meta.ciclosContinuidad }} de continuidad (11/01/2027–09/02/2027). El 01/02/2027 queda cubierto; los indicadores de vigencia muestran siempre el día real.</p>{% endif %}
     <p>Valor nominal histórico: ${{ core.valorNominal|number_format(2) }} · Vigente: ${{ core.valorNominalVigente|number_format(2) }}. Suman precios actuales, no facturación ni pagos; no hay precios históricos.</p>
     <h3>Distribución de planes vigentes · N={{ core.suscripcionesVigentes }} suscripciones</h3>
     <ul>{% for nombre, total in core.planesVigentes %}<li>{{ nombre }}: {{ total }}</li>{% else %}<li>Sin datos</li>{% endfor %}</ul>

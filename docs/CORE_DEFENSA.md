@@ -19,6 +19,12 @@ Con `CORE_DATA_MODE=demo` y la conexión exacta a `var/core_demo.db`, `app:core:
 
 En la ejecución de referencia del 12/12/2026 se conservaron 120 inicios históricos y 375 paseos y se añadieron ocho renovaciones actuales. Los indicadores del panel se calculan dinámicamente; las cifras son sintéticas y no son ingresos.
 
+## Continuidad programada
+
+Los ocho clientes del primer ciclo (12/12/2026–10/01/2027) tienen un segundo ciclo sintético de 30 días, del 11/01/2027 al 09/02/2027, inclusive. Así, el 01/02/2027 está cubierto. El segundo ciclo se guarda en `core_demo_renovaciones` con periodo `2027-01`; no se altera el primero ni el histórico. El estado persistido es `activa`, pero la vigencia y la disponibilidad solo empiezan en la fecha inicial. Para riesgos se trata como ciclo programado únicamente si ambos grupos marcados superan las comprobaciones de titulares, planes, fechas, saldos y ausencia de solapamiento; las inconsistencias no verificadas siguen generando alerta.
+
+El comando exacto y su simulación están en el [README](../README.md#continuidad-hasta-febrero-de-2027). `--dry-run` no escribe; la ejecución verifica la ruta, respaldo, cobertura e integridad y usa `BEGIN IMMEDIATE`. Las fechas de corte de prueba son explícitas y no modifican el reloj del equipo. La demo conserva 120 históricas, ocho del primer ciclo y ocho continuaciones: 136 suscripciones, 60 clientes y 375 paseos sintéticos. Las cifras de vigencia se recalculan para el día consultado.
+
 ## Fuentes y fórmulas
 
 - Clientes: altas registradas en la tabla demo. Inicios de suscripciones: `fecha_inicio`; no representan adquisiciones ni ventas. Servicios: paseos con estado completado agrupados por `fecha_hora` programada, no por finalización efectiva.
@@ -38,7 +44,7 @@ En la ejecución de referencia del 12/12/2026 se conservaron 120 inicios histór
 Esta consulta local de solo lectura muestra meses y totales agregados sin mostrar usuarios:
 
 ```powershell
-py -c "import sqlite3; c=sqlite3.connect('file:var/core_demo.db?mode=ro',uri=True); print('meses',c.execute('select count(*),min(mes),max(mes) from core_demo_meses').fetchone()); print('clientes',c.execute('select count(*) from core_demo_altas').fetchone()[0]); print('suscripciones',c.execute('select count(*) from suscripcion').fetchone()[0]); print('paseos',c.execute('select count(*) from paseo').fetchone()[0]); print('completados',c.execute("select count(*) from paseo where estado='completado'").fetchone()[0])"
+py -c "import sqlite3; c=sqlite3.connect('file:var/core_demo.db?mode=ro',uri=True); print('meses',c.execute('select count(*),min(mes),max(mes) from core_demo_meses').fetchone()); print('clientes',c.execute('select count(*) from core_demo_altas').fetchone()[0]); print('suscripciones',c.execute('select count(*) from suscripcion').fetchone()[0]); print('paseos',c.execute('select count(*) from paseo').fetchone()[0])"
 ```
 
 ## Ejecución
@@ -47,12 +53,28 @@ Seguir [README](../README.md#ejecución-local-en-windows) para crear el conjunto
 
 ## Pruebas aisladas en PowerShell
 
-Crear dos copias mediante SQLite backup. La copia REAL contiene información privada y permanece ignorada por Git; la copia DEMO contiene solo datos sintéticos. Las pruebas crean datos adicionales únicamente en copias y archivos de prueba separados.
+Crear tres copias mediante SQLite backup: la tercera se toma del respaldo demo previo a la extensión, necesario para probar el primer intento sin borrar datos. La copia REAL contiene información privada y permanece ignorada por Git; la copia DEMO contiene solo datos sintéticos. Las pruebas crean datos adicionales únicamente en copias y archivos de prueba separados.
 
 ```powershell
 $env:CORE_TEST_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
 $env:CORE_TEST_DEMO_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
-py -c "import os,sqlite3; pairs=[('var/data.db',os.environ['CORE_TEST_DB']),('var/core_demo.db',os.environ['CORE_TEST_DEMO_DB'])]; [(lambda a,b:(a.backup(b),b.execute('pragma integrity_check').fetchone()[0]=='ok' or (_ for _ in ()).throw(Exception('integrity')),not b.execute('pragma foreign_key_check').fetchall() or (_ for _ in ()).throw(Exception('FK')),a.close(),b.close()))(sqlite3.connect('file:'+src+'?mode=ro',uri=True),sqlite3.connect(dst)) for src,dst in pairs]"
+$env:CORE_TEST_PREEXT_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
+$respaldoPre = Get-ChildItem var/respaldos_core/core_demo_antes_extension_*.db | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $respaldoPre) { throw 'Falta el respaldo anterior a la extensión.' }
+$env:CORE_PREEXT_SOURCE = $respaldoPre.FullName
+@'
+import os, sqlite3
+pares = [('var/data.db', 'CORE_TEST_DB'), ('var/core_demo.db', 'CORE_TEST_DEMO_DB'), (os.environ['CORE_PREEXT_SOURCE'], 'CORE_TEST_PREEXT_DB')]
+for origen, variable in pares:
+    a = sqlite3.connect('file:' + origen.replace('\\', '/') + '?mode=ro', uri=True)
+    b = sqlite3.connect(os.environ[variable])
+    a.backup(b)
+    assert b.execute('pragma integrity_check').fetchone()[0] == 'ok'
+    assert not b.execute('pragma foreign_key_check').fetchall()
+    a.close()
+    b.close()
+'@ | py -
+if ($LASTEXITCODE -ne 0) { throw 'Falló la copia SQLite.' }
 $env:DATABASE_URL = 'sqlite:///' + $env:CORE_TEST_DB.Replace('\','/')
 Remove-Item Env:CORE_DATA_MODE -ErrorAction SilentlyContinue
 php tests/Core/verificar_base.php
@@ -61,7 +83,7 @@ php vendor/bin/phpunit tests/Core --no-coverage
 php bin/console lint:twig templates/admin
 php bin/console lint:container
 php bin/console debug:router app_admin_core
-Remove-Item Env:CORE_TEST_DB, Env:CORE_TEST_DEMO_DB, Env:DATABASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:CORE_TEST_DB, Env:CORE_TEST_DEMO_DB, Env:CORE_TEST_PREEXT_DB, Env:CORE_PREEXT_SOURCE, Env:DATABASE_URL -ErrorAction SilentlyContinue
 ```
 
 Si no existe la demo, créela antes. Las pruebas de acceso comprueban la ruta efectiva y rechazan apuntar a las bases originales; también verifican semilla, integridad y cambios de datos de prueba. No ejecutar fixtures ni semillas anteriores sobre la base REAL.

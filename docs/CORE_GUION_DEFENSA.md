@@ -6,7 +6,7 @@ Pet Concierge separa la administración MVC del Core analítico. Doctrine consul
 
 ## 1:00–2:00 · Histórico y foto actual
 
-La demo tiene 15 meses completos cerrados y un manifiesto que identifica semilla, cobertura y procedencia. Las altas sintéticas están registradas en una tabla demo, no se inventan en REAL. El entrenamiento usa únicamente meses cerrados. Las renovaciones del mes actual están marcadas aparte y se usan para la foto de hoy, sin alterar el histórico.
+La demo tiene 15 meses completos cerrados y un manifiesto que identifica semilla, cobertura y procedencia. Las altas sintéticas están registradas en una tabla demo, no se inventan en REAL. El entrenamiento usa únicamente meses cerrados. Hay ocho renovaciones sintéticas para 12/12/2026–10/01/2027 y ocho continuaciones para los mismos clientes desde 11/01/2027 hasta 09/02/2027. El 01/02 queda cubierto; solo cuentan como vigentes durante sus propios intervalos y no alteran el histórico.
 
 Una suscripción está vigente cuando está activa y la fecha local está entre inicio y fin, incluidos. Puede estar vigente con saldo agotado; para usar paseos necesita saldo positivo. Cada cliente se cuenta una sola vez, aunque tenga varias suscripciones.
 
@@ -34,7 +34,7 @@ Mostrar el banner sintético, los 15 meses, los inicios históricos y las renova
 2. **¿De dónde sale una fecha de alta demo?** De `core_demo_altas`, poblada por el generador sintético.
 3. **¿Un cliente con dos planes cuenta dos veces?** No; el KPI cuenta clientes únicos.
 4. **¿Vigente significa que quedan paseos?** No; el saldo se comprueba por separado.
-5. **¿Las renovaciones contaminan el entrenamiento?** No; comienzan en el mes abierto, fuera de la cobertura cerrada.
+5. **¿Las renovaciones contaminan el entrenamiento?** No; ambos ciclos están fuera de los 15 meses cerrados de entrenamiento.
 6. **¿Qué ocurre con un mes desconocido?** No se inventa cero; en DEMO solo se usa cero con cobertura marcada.
 7. **¿Qué indica el error del pronóstico?** La distancia absoluta al último mes reservado para validación.
 8. **¿La franja ±20 % es confianza estadística?** No, es un escenario de sensibilidad.

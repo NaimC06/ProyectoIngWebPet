@@ -36,7 +36,7 @@ final class DemoPersistenteTest extends WebTestCase
         $series = $origen->series($meta);
         self::assertSame($meta['clientes'], array_sum($series['clientes']));
         self::assertSame($meta['historicas'], array_sum($series['suscripciones']));
-        self::assertSame($meta['historicas'] + $meta['renovacionesActuales'], $meta['suscripciones']);
+        self::assertSame($meta['historicas'] + $meta['ciclosIniciales'] + $meta['ciclosContinuidad'], $meta['suscripciones']);
         self::assertSame((int) $conexion->fetchOne("SELECT count(*) FROM paseo WHERE estado = 'completado'"), array_sum($series['paseos']));
         foreach ($series as $datos) {
             self::assertTrue((new SeriesTemporales(new Pronostico()))->evaluar($datos, true)['pronostico']['disponible']);
@@ -57,6 +57,10 @@ final class DemoPersistenteTest extends WebTestCase
         $unicos = (int) $conexion->fetchOne("SELECT count(DISTINCT usuario_id) FROM suscripcion WHERE estado='activa' AND fecha_inicio<=? AND fecha_fin>=?", [$dia, $dia]);
         self::assertStringContainsString('Suscripciones vigentes: '.$vigentes, $client->getResponse()->getContent());
         self::assertStringContainsString('Renovaciones sintéticas del mes actual: '.$meta['renovacionesActuales'], $client->getResponse()->getContent());
+        if ($meta['continuidadValida']) {
+            self::assertStringContainsString('Cobertura de la demostración:', $client->getResponse()->getContent());
+            self::assertStringContainsString('09/02/2027', $client->getResponse()->getContent());
+        }
         $client->request('GET', '/admin');
         self::assertResponseIsSuccessful();
         $tarjetas = $client->getCrawler()->filter('.admin-stat')->each(fn ($n) => trim($n->text()));

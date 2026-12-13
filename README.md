@@ -93,6 +93,27 @@ php bin/console app:core:demo:renovar --cantidad=8
 
 El segundo comando crea y comprueba un respaldo SQLite antes de escribir, selecciona clientes sin solapamientos y usa una transacción. Una repetición no duplica renovaciones. Si cambia el mes y la cobertura queda obsoleta, o si hay datos inconsistentes, se detiene para revisión; no modifica la base REAL. Para mostrar `/admin/core`, continuar con el servidor local indicado abajo. Los riesgos se calculan en [Riesgos.php](src/Core/Risk/Riesgos.php); los planes vigentes y el saldo disponible son indicadores distintos.
 
+## Continuidad hasta febrero de 2027
+
+Los mismos ocho clientes sintéticos tienen dos planes mensuales consecutivos: 12/12/2026–10/01/2027 y 11/01/2027–09/02/2027, ambos inclusive. El 01/02/2027 queda cubierto; el segundo plan termina el 09/02, no el 01/02. La foto vigente depende siempre del día de Ecuador y el saldo se calcula aparte. Hay 120 suscripciones históricas, 8 del primer ciclo y 8 de continuidad: 136 en total, con 60 clientes y 375 paseos sintéticos. Los 16 ciclos quedan fuera de los 15 meses de entrenamiento.
+
+Con el servidor detenido y únicamente en la base DEMO:
+
+```powershell
+$env:DATABASE_URL = 'sqlite:///%kernel.project_dir%/var/core_demo.db'
+$env:CORE_DATA_MODE = 'demo'
+php bin/console app:core:demo:extender --hasta=2027-02-01 --cantidad=8 --dry-run
+php bin/console app:core:demo:extender --hasta=2027-02-01 --cantidad=8
+```
+
+La simulación no escribe; la ejecución crea un respaldo SQLite verificado y usa una transacción. Una repetición valida los contratos y no inserta duplicados. La continuidad incompleta, solapada o con datos diferentes se rechaza. Las pruebas comprueban los días de corte sin cambiar el reloj del equipo. Los registros son sintéticos; el valor nominal no representa cobros.
+
+Comprobar los planes y clientes vigentes el 01/02/2027 sin cambiar el reloj (resultado esperado: `(8, 8)`):
+
+```powershell
+py -c "import sqlite3; c=sqlite3.connect('file:var/core_demo.db?mode=ro',uri=True); q='select count(*),count(distinct usuario_id) from suscripcion where estado=? and fecha_inicio<=? and fecha_fin>=?'; print(c.execute(q,('activa','2027-02-01','2027-02-01')).fetchone())"
+```
+
 Para entrar en modo DEMO, en PowerShell:
 
 ```powershell
@@ -123,7 +144,7 @@ La [guía de defensa](docs/CORE_DEFENSA.md) explica el generador, la procedencia
 
 ## Pruebas aisladas
 
-Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-en-powershell). Se copian por SQLite backup tanto la base REAL como la DEMO a dos archivos de prueba ignorados por Git; el test verifica sus rutas y nunca escribe en las originales. Se comprueban también PHP, Twig, contenedor y rutas.
+Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-en-powershell). Se copian por SQLite backup la base REAL, la DEMO actual y el respaldo DEMO previo a la extensión a archivos de prueba ignorados por Git; el test verifica sus rutas y nunca escribe en las originales. Se comprueban también PHP, Twig, contenedor y rutas.
 
 ## Requisitos académicos MVC
 

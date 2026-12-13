@@ -32,10 +32,10 @@ final class CoreEngine
         return $suscripcion->estaVigente($fecha);
     }
 
-    public function calcular(?\DateTimeImmutable $desde = null, ?\DateTimeImmutable $hasta = null): array
+    public function calcular(?\DateTimeImmutable $desde = null, ?\DateTimeImmutable $hasta = null, ?\DateTimeImmutable $corte = null): array
     {
         $meta = $this->origen?->verificar();
-        $hoy = new \DateTimeImmutable('today', new \DateTimeZone('America/Guayaquil'));
+        $hoy = ($corte ?? new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil')))->setTimezone(new \DateTimeZone('America/Guayaquil'))->setTime(0, 0);
         $usuarios = $this->usuarios->findAll();
         $suscripciones = $this->suscripciones->paraAnalisis();
         $paseos = $this->paseos->paraAnalisis();
@@ -63,7 +63,7 @@ final class CoreEngine
             $plan = $s->getPlan();
             $usuario = $s->getUsuario();
             $vigente = self::vigente($s, $hoy);
-            $alertas = array_merge($alertas, $this->riesgos->suscripcion($s, $hoy, $vigente));
+            $alertas = array_merge($alertas, $this->riesgos->suscripcion($s, $hoy, $vigente, isset($meta['idsControlados'][$s->getId()])));
             if ($plan) {
                 $nombre = $plan->getNombre();
                 $nominal += (float) $plan->getPrecio();

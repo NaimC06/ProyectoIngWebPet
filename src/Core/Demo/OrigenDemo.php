@@ -70,6 +70,20 @@ final class OrigenDemo
         $periodoActual = (new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil')))->format('Y-m');
         $meta['renovacionesActuales'] = $tablaRenovaciones
             ? (int) $this->conexion->fetchOne('SELECT count(*) FROM core_demo_renovaciones WHERE periodo=?', [$periodoActual]) : 0;
+        $meta['ciclosIniciales'] = $tablaRenovaciones ? (int) $this->conexion->fetchOne("SELECT count(*) FROM core_demo_renovaciones WHERE periodo='2026-12'") : 0;
+        $meta['ciclosContinuidad'] = $tablaRenovaciones ? (int) $this->conexion->fetchOne("SELECT count(*) FROM core_demo_renovaciones WHERE periodo='2027-01'") : 0;
+        $meta['idsControlados'] = [];
+        if ($tablaRenovaciones && $meta['ciclosIniciales'] === 8 && $meta['ciclosContinuidad'] === 8
+            && (int) $this->conexion->fetchOne('SELECT count(*) FROM core_demo_renovaciones') === 16) {
+            $filas = $this->conexion->fetchAllAssociative("SELECT a.usuario_id, s.id AS primero, t.id AS segundo FROM core_demo_renovaciones a JOIN core_demo_renovaciones b ON b.usuario_id=a.usuario_id AND b.periodo='2027-01' JOIN suscripcion s ON s.id=a.suscripcion_id JOIN suscripcion t ON t.id=b.suscripcion_id JOIN plan p ON p.id=s.plan_id WHERE a.periodo='2026-12' AND a.cantidad=8 AND b.cantidad=8 AND s.usuario_id=a.usuario_id AND t.usuario_id=a.usuario_id AND t.plan_id=s.plan_id AND p.duracion_dias=30 AND s.fecha_inicio='2026-12-12' AND s.fecha_fin='2027-01-10' AND t.fecha_inicio='2027-01-11' AND t.fecha_fin='2027-02-09' AND s.estado='activa' AND t.estado='activa' AND s.paseos_incluidos=p.cantidad_paseos AND t.paseos_incluidos=p.cantidad_paseos AND s.paseos_utilizados BETWEEN 0 AND s.paseos_incluidos AND t.paseos_utilizados BETWEEN 0 AND t.paseos_incluidos AND NOT EXISTS (SELECT 1 FROM suscripcion x WHERE x.usuario_id=a.usuario_id AND x.id NOT IN (s.id,t.id) AND x.fecha_inicio<=t.fecha_fin AND x.fecha_fin>=s.fecha_inicio)");
+            if (count($filas) === 8) {
+                foreach ($filas as $fila) {
+                    $meta['idsControlados'][(int) $fila['primero']] = true;
+                    $meta['idsControlados'][(int) $fila['segundo']] = true;
+                }
+            }
+        }
+        $meta['continuidadValida'] = count($meta['idsControlados']) === 16;
         $meta['lista_meses'] = $meses;
         return $meta;
     }

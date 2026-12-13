@@ -21,10 +21,14 @@ final class RenovadorDemo
         if (!$ruta || $ruta === $original) {
             throw new \RuntimeException('La base original no está autorizada.');
         }
+        if ($instante !== null && !$simulacion && $ruta === realpath(dirname(__DIR__, 3).'/var/core_demo.db')) {
+            throw new \RuntimeException('No se permite inyectar el reloj para escribir en la demo principal.');
+        }
         $meta = $this->origen->verificar();
         $zona = new \DateTimeZone('America/Guayaquil');
         $hoy = ($instante ?? new \DateTimeImmutable('now', $zona))->setTimezone($zona)->setTime(0, 0);
-        if (!$meta || $meta['mes_hasta'] !== $hoy->modify('first day of previous month')->format('Y-m')) {
+        $continuidadEnero = $meta && $meta['continuidadValida'] && $hoy->format('Y-m') === '2027-01';
+        if (!$meta || (!$continuidadEnero && $meta['mes_hasta'] !== $hoy->modify('first day of previous month')->format('Y-m'))) {
             throw new \RuntimeException('La demo está obsoleta: su último mes cerrado no es el anterior al actual.');
         }
         $periodo = $hoy->format('Y-m');
@@ -45,7 +49,8 @@ final class RenovadorDemo
                 throw new \RuntimeException('La demo cambió durante el respaldo; vuelva a intentar.');
             }
             $metaBloqueada = $this->origen->verificar();
-            if (!$metaBloqueada || $metaBloqueada['mes_hasta'] !== $hoy->modify('first day of previous month')->format('Y-m')) {
+            $continuidadBloqueada = $metaBloqueada && $metaBloqueada['continuidadValida'] && $hoy->format('Y-m') === '2027-01';
+            if (!$metaBloqueada || (!$continuidadBloqueada && $metaBloqueada['mes_hasta'] !== $hoy->modify('first day of previous month')->format('Y-m'))) {
                 throw new \RuntimeException('La cobertura cambió durante el respaldo.');
             }
             $tabla = (bool) $this->conexion->fetchOne("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='core_demo_renovaciones'");
@@ -84,7 +89,8 @@ final class RenovadorDemo
     {
         if ($tabla) {
             $otros = (int) $this->conexion->fetchOne('SELECT count(*) FROM core_demo_renovaciones WHERE periodo <> ?', [$periodo]);
-            if ($otros) {
+            $continuidad = $otros && ($this->origen->verificar()['continuidadValida'] ?? false) && in_array($periodo, ['2026-12', '2027-01'], true);
+            if ($otros && !$continuidad) {
                 throw new \RuntimeException('Hay renovaciones de otro mes; se requiere revisión controlada.');
             }
             $marcadores = $this->conexion->fetchAllAssociative('SELECT r.usuario_id, r.cantidad, s.id AS suscripcion_id, s.usuario_id AS titular, s.fecha_inicio, s.fecha_fin, s.estado, s.paseos_incluidos, s.paseos_utilizados, p.cantidad_paseos, p.duracion_dias FROM core_demo_renovaciones r LEFT JOIN suscripcion s ON s.id=r.suscripcion_id LEFT JOIN plan p ON p.id=s.plan_id WHERE r.periodo=?', [$periodo]);
@@ -97,7 +103,7 @@ final class RenovadorDemo
                     if ((int) $r['cantidad'] !== $cantidad || $r['usuario_id'] !== $r['titular'] || !$inicio
                         || $inicio->format('Y-m') !== $periodo || $r['estado'] !== 'activa'
                         || $r['fecha_fin'] !== $inicio->modify('+29 days')->format('Y-m-d')
-                        || $r['fecha_inicio'] > $hoy->format('Y-m-d') || $r['fecha_fin'] < $hoy->format('Y-m-d')
+                        || (!$continuidad && $r['fecha_inicio'] > $hoy->format('Y-m-d')) || $r['fecha_fin'] < $hoy->format('Y-m-d')
                         || (int) $r['duracion_dias'] !== 30 || (int) $r['paseos_incluidos'] !== (int) $r['cantidad_paseos']
                         || (int) $r['paseos_utilizados'] < 0 || (int) $r['paseos_utilizados'] > (int) $r['paseos_incluidos']) {
                         throw new \RuntimeException('Una renovación existente es inválida; no se modifica.');
@@ -121,7 +127,7 @@ final class RenovadorDemo
         return ['yaPreparada' => false, 'crear' => $cantidad, 'periodo' => $periodo, 'clientes' => $clientes, 'plan' => $plan];
     }
 
-    private function respaldar(string $origen): string
+    public function respaldar(string $origen): string
     {
         $directorio = realpath(dirname(__DIR__, 3).'/var/respaldos_core');
         if (!$directorio || !is_writable($directorio)) {

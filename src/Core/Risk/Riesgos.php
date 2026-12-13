@@ -12,7 +12,7 @@ final class Riesgos
     public const CANCELACIONES_UMBRAL = 0.30;
     public const CARGA_UMBRAL = 20;
 
-    public function suscripcion(Suscripcion $s, \DateTimeImmutable $hoy, bool $vigente): array
+    public function suscripcion(Suscripcion $s, \DateTimeImmutable $hoy, bool $vigente, bool $cicloControlado = false): array
     {
         $alertas = [];
         $inicio = $s->getFechaInicio();
@@ -23,8 +23,8 @@ final class Riesgos
             || !in_array($estado, ['activa', 'vencida', 'cancelada'], true)
             || $s->getPaseosIncluidos() < 0 || $s->getPaseosUtilizados() < 0
             || $s->getPaseosUtilizados() > $s->getPaseosIncluidos()
-            || ($estado === 'activa' && $fin && $fin->format('Y-m-d') < $hoy->format('Y-m-d'))
-            || ($estado === 'activa' && $inicio && $inicio->format('Y-m-d') > $hoy->format('Y-m-d'));
+            || (!$cicloControlado && $estado === 'activa' && $fin && $fin->format('Y-m-d') < $hoy->format('Y-m-d'))
+            || (!$cicloControlado && $estado === 'activa' && $inicio && $inicio->format('Y-m-d') > $hoy->format('Y-m-d'));
         $identificador = 'Suscripción #'.($s->getId() ?? 'sin ID');
         if ($invalida) {
             $alertas[] = $this->alerta('DATOS_INCONSISTENTES', 'alto', $identificador, $hoy, 'fechas, relaciones, estado o uso', 'Registro inconsistente', 'Revisar el historial.');
