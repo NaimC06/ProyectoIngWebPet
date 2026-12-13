@@ -3,7 +3,6 @@
 namespace App\Controller;
 
 use App\Core\CoreEngine;
-use App\Core\Forecast\Demostracion;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,7 +13,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class AdminCoreController extends AbstractController
 {
     #[Route('/admin/core', name: 'app_admin_core', methods: ['GET'])]
-    public function index(Request $request, CoreEngine $core, Demostracion $demostracion): Response
+    public function index(Request $request, CoreEngine $core): Response
     {
         $desde = $request->query->get('desde', '');
         $hasta = $request->query->get('hasta', '');
@@ -39,7 +38,6 @@ final class AdminCoreController extends AbstractController
         }
         return $this->render('admin/core.html.twig', [
             'core' => $core->calcular($inicio, $fin),
-            'demo' => $demostracion->calcular(),
             'desde' => $desde,
             'hasta' => $hasta,
         ]);

@@ -3,6 +3,8 @@
 namespace App\Core;
 
 use App\Core\Forecast\SeriesTemporales;
+use App\Core\Demo\OrigenDemo;
+use App\Core\Simulation\Simulacion;
 use App\Core\Probability\Probabilidad;
 use App\Core\Risk\Riesgos;
 use App\Core\Statistics\Estadistica;
@@ -21,6 +23,7 @@ final class CoreEngine
         private Probabilidad $probabilidad,
         private Riesgos $riesgos,
         private SeriesTemporales $series,
+        private ?OrigenDemo $origen = null,
     ) {
     }
 
@@ -31,6 +34,7 @@ final class CoreEngine
 
     public function calcular(?\DateTimeImmutable $desde = null, ?\DateTimeImmutable $hasta = null): array
     {
+        $meta = $this->origen?->verificar();
         $hoy = new \DateTimeImmutable('today', new \DateTimeZone('America/Guayaquil'));
         $usuarios = $this->usuarios->findAll();
         $suscripciones = $this->suscripciones->paraAnalisis();
@@ -113,6 +117,20 @@ final class CoreEngine
             'suscripciones' => $this->series->evaluar($this->series->contar($inicios), false),
             'paseos' => $this->series->evaluar($this->series->contar($fechasCompletados), false),
         ];
+        $demo = null;
+        if ($meta) {
+            $seriesDemo = [];
+            foreach ($this->origen->series($meta) as $magnitud => $meses) {
+                $seriesDemo[$magnitud] = $this->series->evaluar($meses, true);
+            }
+            $pronosticoDemo = $seriesDemo['paseos']['pronostico'];
+            $mediaDemo = $pronosticoDemo['disponible'] ? $pronosticoDemo['horizontes'][30] : null;
+            $demo = ['meta' => $meta, 'series' => $seriesDemo, 'capacidad' => 25, 'exceso' => null, 'simulacion' => null];
+            if ($mediaDemo !== null && $mediaDemo <= 100) {
+                $demo['exceso'] = $this->probabilidad->excederPoisson($mediaDemo, 25);
+                $demo['simulacion'] = (new Simulacion())->ejecutar($mediaDemo, 25, 1000, 42);
+            }
+        }
         $pronostico = $seriesReales['paseos']['pronostico'];
         $simulacion = null;
         return [
@@ -138,6 +156,8 @@ final class CoreEngine
             'pronostico' => $pronostico,
             'simulacion' => $simulacion,
             'seriesReales' => $seriesReales,
+            'modo' => $meta ? 'demo' : 'real',
+            'demo' => $demo,
             'alertas' => array_values(array_unique($alertas, SORT_REGULAR)),
         ];
     }

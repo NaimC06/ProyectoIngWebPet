@@ -51,7 +51,7 @@ final class AccesoCoreTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Core analítico');
         self::assertSelectorTextContains('h2', 'Indicadores observados');
-        self::assertStringContainsString('ESCENARIO SINTÉTICO - NO SON DATOS REALES', $client->getResponse()->getContent());
+        self::assertStringNotContainsString('ESCENARIO SINTÉTICO. DATOS PRECARGADOS', $client->getResponse()->getContent());
         self::assertStringContainsString('Inicios de suscripciones', $client->getResponse()->getContent());
         $client->request('GET', '/admin');
         self::assertResponseIsSuccessful();

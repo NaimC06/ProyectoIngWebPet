@@ -1,52 +1,61 @@
 # Defensa del Core analítico
 
-## Recorrido
+## Modos y recorrido
 
-1. El administrador registra información mediante MVC y Doctrine en SQLite.
-2. Los repositorios entregan usuarios, suscripciones y paseos a `CoreEngine`.
-3. El motor calcula indicadores y llama a las clases de estadísticas, series y riesgos.
-4. `AdminCoreController` valida fechas y permisos; Twig muestra resultados en `/admin/core`.
-5. `Demostracion` genera series ficticias en memoria separadas de los registros locales.
+1. MVC administra usuarios, perros, planes, suscripciones y paseos en SQLite mediante Doctrine.
+2. En REAL se conserva la base original: no hay fecha de alta de usuario ni cobertura verificable para pronósticos.
+3. En DEMO, `app:core:demo:crear` crea `var/core_demo.db` exclusivamente; aplica las tres migraciones existentes en una conexión nueva y añade tablas demo, sin migrar ni copiar la base original.
+4. `OrigenDemo` verifica manifiesto y meses consecutivos cerrados; consulta tablas persistidas. `CoreEngine` calcula series y pronósticos, que el controlador entrega a Twig con un banner sintético.
 
-El filtro solo afecta paseos y carga; los inicios de suscripción y las cifras de usuarios y planes se muestran para el conjunto completo. Las fechas ingresadas son días inclusivos de `America/Guayaquil`. Los campos de fecha de plan son días civiles; las horas de paseos se convierten a dicha zona. SQLite no guarda zona en el campo datetime, por lo que la interpretación depende de la zona utilizada al guardar e hidratar cada registro.
+## Generador y trazabilidad
 
-## Fórmulas, muestras y riesgos
+La semilla usa `Random\Engine\Mt19937`, los meses se calculan desde el primer día del mes actual en America/Guayaquil y solo se incluyen meses anteriores completos. Se generan cuatro clientes y perros por mes, cuatro paseadores, tres planes, ocho inicios de suscripción y entre 18 y 18+m paseos por mes; el azar elige clientes, paseadores, planes y cancelaciones. Los registros y roles son ficticios; el historial de altas se guarda en `core_demo_altas`. Los meses conocidos se guardan en `core_demo_meses`. `core_demo_meta` marca `synthetic`, versión, semilla, cobertura, fecha de creación y extremos; el motor comprueba la cobertura y las altas antes de atribuir ceros a meses sin eventos.
 
-- Vigencia: estado activa y fecha inicial ≤ día local ≤ fecha final. El saldo no cambia la vigencia; para usar paseos además se requiere saldo > 0. Clientes se deduplican por ID.
-- Media = Σx/N; desviación poblacional = √(Σ(x−media)²/N). Frecuencia de cancelación = cancelados / paseos cerrados; sin denominador no hay frecuencia. La alerta usa >30 % con N≥5.
-- Las reglas académicas incluyen vencimiento en ≤7 días, saldo ≤1, ausencia de plan, fechas/uso/relaciones inconsistentes y más de 20 paseos asignados en el período. Son umbrales de análisis, no probabilidades validadas ni mediciones de capacidad.
-- Poisson: P(X>k)=1−Σ de i=0 a k de e⁻λ λⁱ/i!. λ y capacidad usan el mismo período; se supone tasa constante e independencia. Monte Carlo reproduce muestras con semilla 42 y de 100 a 10.000 iteraciones.
-- Pronóstico: seis o más meses completos, ordenados y consecutivos, con ceros conocidos; se reserva el último mes y se mide error absoluto. La referencia es el último valor del entrenamiento. Tras validar, se usa la media de todos los meses; 30/60/90 días aproximan 1/2/3 meses. El ±20 % es sensibilidad, no confianza estadística. Una sola prueba retrospectiva no permite medir robustez.
+Una clave generada aleatoriamente se muestra una sola vez, o puede suministrarse mediante `CORE_DEMO_PASSWORD`; solo el hash llega a la base demo. Si los parámetros coinciden, repetir el comando conserva el conjunto; si cambian, se rechaza. No hay opción destructiva de recreación. Las contraseñas e identidades de la base REAL nunca se copian. El comando de recuperación de clave solo funciona con modo demo y `var/core_demo.db`.
 
-En datos locales no se comprueba cobertura ni procedencia suficiente para pronosticar; no se crean ceros ni fechas de alta. `fechaInicio` representa inicio de plan, no venta; la fecha de un paseo completado es la programada, no necesariamente la de su finalización. Los datos demostrativos fijos cubren las tres magnitudes y no se guardan en la base.
+## Fuentes y fórmulas
 
-## Preguntas y ejemplos comprobables
+- Clientes: altas registradas en la tabla demo. Inicios de suscripciones: `fecha_inicio`; no representan adquisiciones ni ventas. Servicios: paseos con estado completado agrupados por `fecha_hora` programada, no por finalización efectiva.
+- Pronóstico: media mensual de al menos seis meses consecutivos y completos. Se reserva el último, se calcula su error absoluto frente a la media de los anteriores y frente al último valor previo. El valor base final usa toda la serie. 30/60/90 días aproximan 1/2/3 meses; ±20 % expresa sensibilidad, no confianza. Una única validación retrospectiva no prueba precisión.
+- Frecuencia histórica: cancelados / (cancelados + completados), con N. Poisson: P(X>k)=1−Σ e⁻λ λⁱ/i!, tasa mensual constante e independencia. Monte Carlo con semilla 42 y 1.000 iteraciones calcula media, percentiles simulados y proporción de exceso sobre capacidad hipotética mensual 25; no es capacidad operativa medida.
+- Vigencia: estado activa e inicio ≤ día local ≤ fin, independientemente del saldo. Riesgos académicos: vencimiento ≤7 días, saldo ≤1, ausencia de plan, incoherencias, cancelaciones >30 % con N≥5, carga asignada >20 en período.
+- El filtro de paseo afecta indicadores operativos; las tres series demo se calculan sobre toda la cobertura del manifiesto para evitar tratar un período parcial como completo. El campo datetime SQLite no guarda zona; el generador usa horas de mediodía y la aplicación interpreta horas según la zona de PHP y Ecuador.
 
-- ¿Por qué cuatro planes no siempre son cuatro clientes? Una persona puede tener varias suscripciones; se cuenta por ID.
-- ¿Puede una suscripción sin paseos estar vigente? Sí, hasta su fecha final inclusive; no puede utilizar paseos sin saldo.
-- ¿Por qué no pronosticar altas reales? Usuario no tiene fecha de registro y no se conoce cobertura histórica.
-- Con [1, 2, 3, 4, 5, 6], la media de entrenamiento es 3 y el error contra 6 es 3; la referencia con último valor previo (5) tiene error 1.
-- Con λ=1 y umbral 0, Poisson da P(X>0)=1−e⁻¹; la simulación usa unidades mensuales y capacidad hipotética.
+## Verificación y demostración de cinco minutos
 
-## Uso local
+1. Explicar que REAL y DEMO son bases separadas y que las proyecciones demo son sintéticas.
+2. Crear la demo y mostrar su banner, semilla, 15 meses y totales. Para 15 meses y semilla 42 el generador crea 60 clientes, 120 suscripciones y 375 paseos; el rango avanza con el calendario.
+3. Mostrar series y comparar error del promedio con la referencia ingenua; la proyección no es una venta ni garantía.
+4. Explicar Poisson y percentiles Monte Carlo como escenarios sobre capacidad hipotética.
+5. Volver a REAL y mostrar que sigue indicando historial insuficiente.
 
-En la raíz, ejecutar `php -S 127.0.0.1:8000 -t public public/index.php`, iniciar sesión como administrador y abrir `http://127.0.0.1:8000/admin/core`. No se modifican credenciales. Railway sigue fuera de servicio.
+Esta consulta local de solo lectura muestra meses y totales agregados sin mostrar usuarios:
+
+```powershell
+py -c "import sqlite3; c=sqlite3.connect('file:var/core_demo.db?mode=ro',uri=True); print('meses',c.execute('select count(*),min(mes),max(mes) from core_demo_meses').fetchone()); print('clientes',c.execute('select count(*) from core_demo_altas').fetchone()[0]); print('suscripciones',c.execute('select count(*) from suscripcion').fetchone()[0]); print('paseos',c.execute('select count(*) from paseo').fetchone()[0]); print('completados',c.execute("select count(*) from paseo where estado='completado'").fetchone()[0])"
+```
+
+## Ejecución
+
+Seguir [README](../README.md#ejecución-local-en-windows) para crear el conjunto y seleccionar DEMO o REAL. Reiniciar siempre el servidor después de cambiar variables. El administrador demo se identifica con `admin@core-demo.test`; no se publican contraseñas. Railway sigue fuera de servicio.
 
 ## Pruebas aisladas en PowerShell
 
-Crear una copia nueva mediante SQLite backup y verificar su integridad. El chequeo de ruta efectiva es obligatorio antes de PHPUnit; las pruebas escriben únicamente datos sintéticos en la copia.
+Crear dos copias mediante SQLite backup. La copia REAL contiene información privada y permanece ignorada por Git; la copia DEMO contiene solo datos sintéticos. Las pruebas crean datos adicionales únicamente en copias y archivos de prueba separados.
 
 ```powershell
 $env:CORE_TEST_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
-py -c "import os,sqlite3; a=sqlite3.connect('file:var/data.db?mode=ro',uri=True); b=sqlite3.connect(os.environ['CORE_TEST_DB']); a.backup(b); assert b.execute('pragma integrity_check').fetchone()[0]=='ok'; assert not b.execute('pragma foreign_key_check').fetchall(); b.close(); a.close()"
-$env:DATABASE_URL = 'sqlite:///' + ($env:CORE_TEST_DB.Replace('\','/'))
+$env:CORE_TEST_DEMO_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
+py -c "import os,sqlite3; pairs=[('var/data.db',os.environ['CORE_TEST_DB']),('var/core_demo.db',os.environ['CORE_TEST_DEMO_DB'])]; [(lambda a,b:(a.backup(b),b.execute('pragma integrity_check').fetchone()[0]=='ok' or (_ for _ in ()).throw(Exception('integrity')),not b.execute('pragma foreign_key_check').fetchall() or (_ for _ in ()).throw(Exception('FK')),a.close(),b.close()))(sqlite3.connect('file:'+src+'?mode=ro',uri=True),sqlite3.connect(dst)) for src,dst in pairs]"
+$env:DATABASE_URL = 'sqlite:///' + $env:CORE_TEST_DB.Replace('\','/')
+Remove-Item Env:CORE_DATA_MODE -ErrorAction SilentlyContinue
 php tests/Core/verificar_base.php
 if ($LASTEXITCODE -ne 0) { throw 'La base de pruebas no está aislada.' }
 php vendor/bin/phpunit tests/Core --no-coverage
 php bin/console lint:twig templates/admin
 php bin/console lint:container
 php bin/console debug:router app_admin_core
-Remove-Item Env:CORE_TEST_DB, Env:DATABASE_URL
+Remove-Item Env:CORE_TEST_DB, Env:CORE_TEST_DEMO_DB, Env:DATABASE_URL -ErrorAction SilentlyContinue
 ```
 
-La prueba valida también la ruta configurada antes de acceder. Nunca dirigirla a la base original ni a producción. El archivo de copia queda ignorado por Git.
+Si no existe la demo, créela antes. Las pruebas de acceso comprueban la ruta efectiva y rechazan apuntar a las bases originales; también verifican semilla, integridad y cambios de datos de prueba. No ejecutar fixtures ni semillas anteriores sobre la base REAL.

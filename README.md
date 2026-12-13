@@ -22,7 +22,7 @@ Core: SQLite → repositorios → CoreEngine → controlador → Twig /admin/cor
 - Series: inicios registrados de suscripción y paseos completados por fecha programada; la fecha de alta de clientes no existe.
 - Proyecciones: media mensual y validación retrospectiva sin fuga cuando se conoce una serie completa; no se imputan meses ausentes.
 - Poisson y Monte Carlo: probabilidad de superar una capacidad hipotética, semilla reproducible y percentiles.
-- DEMOSTRACIÓN SINTÉTICA: series ficticias independientes de clientes, suscripciones y paseos, rotuladas en el panel.
+- DEMOSTRACIÓN SINTÉTICA: series calculadas a partir de registros ficticios persistidos en una SQLite independiente y rotuladas en el panel.
 
 ## Código
 
@@ -34,7 +34,9 @@ src/Core/
 ├── Probability/Probabilidad.php    Frecuencias y Poisson
 ├── Forecast/SeriesTemporales.php   Conteos y cobertura de series
 ├── Forecast/Pronostico.php         Media mensual y validación retrospectiva
-├── Forecast/Demostracion.php       Datos sintéticos separados
+├── Forecast/Demostracion.php       Ejemplo fijo independiente no usado por el panel
+├── Demo/GeneradorDemo.php          Precarga segura y reproducible
+├── Demo/OrigenDemo.php             Verifica procedencia y consulta series
 └── Simulation/Simulacion.php       Monte Carlo reproducible
 ```
 
@@ -60,21 +62,53 @@ El error del pronóstico es absoluto sobre un único mes reservado; se compara c
 - **Riesgo:** regla académica con evidencia y umbral, no una probabilidad calibrada. La carga mide paseos asignados, no capacidad disponible.
 - **Frecuencia de cancelación:** cancelados / (cancelados + completados); se muestra N y se advierte sobre muestras pequeñas.
 
-Los registros locales incluyen cuentas de demostración y pueden tener origen mixto. No hay cobertura histórica verificada ni fecha de alta de usuarios: los pronósticos observados permanecen no disponibles. Los inicios de suscripciones no implican venta cobrada ni adquisición de cliente. Los paseos completados se agrupan por fecha programada, no por una fecha comprobada de finalización. Los ejemplos sintéticos nunca se incorporan a SQLite ni a KPIs observados.
+Los registros locales incluyen cuentas de demostración y pueden tener origen mixto. No hay cobertura histórica verificada ni fecha de alta de usuarios: los pronósticos observados permanecen no disponibles. Los inicios de suscripciones no implican venta cobrada ni adquisición de cliente. Los paseos completados se agrupan por fecha programada, no por una fecha comprobada de finalización. Los datos sintéticos se guardan exclusivamente en `var/core_demo.db`; no se incorporan a `var/data.db` ni a los indicadores del modo REAL.
+
+## Modo REAL y modo DEMO
+
+REAL es la configuración predeterminada y utiliza la base local existente; sus proyecciones se mantienen deshabilitadas si no hay cobertura y fechas fiables. DEMO usa `var/core_demo.db`, una base creada desde cero mediante las migraciones existentes, sin copiar usuarios, contraseñas ni datos reales. Su manifiesto indica `synthetic`, versión, semilla y cobertura; `core_demo_altas` registra las altas sintéticas de clientes y `core_demo_meses` los meses completos conocidos. Las series se calculan desde las tablas SQLite de la demo, con ceros solo en meses cubiertos. El panel muestra siempre el banner de datos sintéticos y rechaza mezclar modos.
 
 ## Ejecución local en Windows
 
-Requisitos: PHP con SQLite, Composer y dependencias del proyecto. PHPUnit 13 requiere PHP 8.4 o superior. Para preparar un entorno nuevo, instalar dependencias con `composer install`, configurar localmente `DATABASE_URL` con SQLite y aplicar las migraciones adecuadas a una base nueva. No sobrescribir una base existente.
+Requisitos: PHP 8.4 con extensiones SQLite, Composer y dependencias instaladas. No aplicar migraciones a una base existente sin verificarla. Para crear o confirmar la demo de 15 meses cerrados:
 
 ```powershell
+php bin/console app:core:demo:crear --meses=15 --seed=42
+```
+
+La primera ejecución genera una clave aleatoria para `admin@core-demo.test` y la muestra una sola vez; otra ejecución con los mismos parámetros no duplica datos. También puede definir `CORE_DEMO_PASSWORD` antes de crearla. Si la base existe con otra semilla, período o versión, el comando se detiene sin reemplazarla. No se incluye una opción para borrar o recrear la demo.
+
+Para entrar en modo DEMO, en PowerShell:
+
+```powershell
+$env:DATABASE_URL = 'sqlite:///%kernel.project_dir%/var/core_demo.db'
+$env:CORE_DATA_MODE = 'demo'
 php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
-Abrir `http://127.0.0.1:8000`, iniciar sesión con una cuenta administradora existente y entrar en `/admin/core`. No se incluyen credenciales.
+Abrir `http://127.0.0.1:8000/admin/core` e iniciar sesión con el administrador demo. Si se perdió la clave, detener el servidor y establecer una nueva solo en la base demo, sin mostrarla en el comando:
+
+```powershell
+$claveSegura = Read-Host 'Nueva clave demo (mínimo 12 caracteres)' -AsSecureString
+$env:CORE_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $claveSegura).Password
+php bin/console app:core:demo:clave
+Remove-Item Env:CORE_DEMO_PASSWORD
+```
+
+Para regresar a REAL, detener el servidor con Ctrl+C, limpiar las variables y reiniciarlo. Esto recupera la configuración local existente:
+
+```powershell
+Remove-Item Env:CORE_DATA_MODE, Env:DATABASE_URL -ErrorAction SilentlyContinue
+php -S 127.0.0.1:8000 -t public public/index.php
+```
+
+## Comprobación y defensa
+
+La [guía de defensa](docs/CORE_DEFENSA.md) explica el generador, la procedencia, las consultas para comprobar cifras y los pasos de una demostración de cinco minutos. Los inicios de planes no son ventas; la fecha de paseo completado es la fecha programada. Poisson, Monte Carlo y el umbral de capacidad son supuestos académicos, no predicciones validadas.
 
 ## Pruebas aisladas
 
-Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-en-powershell): crean una copia con `sqlite3.backup`, verifican integridad y ruta efectiva antes de PHPUnit y no modifican la base original. También se comprueban PHP, Twig, contenedor y rutas.
+Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-en-powershell). Se copian por SQLite backup tanto la base REAL como la DEMO a dos archivos de prueba ignorados por Git; el test verifica sus rutas y nunca escribe en las originales. Se comprueban también PHP, Twig, contenedor y rutas.
 
 ## Requisitos académicos MVC
 
