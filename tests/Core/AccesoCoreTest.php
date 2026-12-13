@@ -3,6 +3,9 @@
 namespace App\Tests\Core;
 
 use App\Entity\Plan;
+use App\Entity\Usuario;
+use App\Entity\Perro;
+use App\Entity\Paseo;
 use App\Form\PlanType;
 use App\Repository\UsuarioRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,25 +31,37 @@ final class AccesoCoreTest extends WebTestCase
         $this->comprobarBaseAislada();
         $client->request('GET', '/admin/core');
         self::assertResponseRedirects();
-        $repo = static::getContainer()->get(UsuarioRepository::class);
-        $admin = $repo->findOneBy(['email' => 'admin@petconcierge.test']);
-        self::assertNotNull($admin);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $sufijo = bin2hex(random_bytes(8));
+        $admin = (new Usuario())->setNombre('Admin test')->setEmail("admin-$sufijo@example.test")
+            ->setRoles(['ROLE_ADMIN'])->setPassword(hash('sha256', $sufijo));
+        $cliente = (new Usuario())->setNombre('Cliente test')->setEmail("cliente-$sufijo@example.test")
+            ->setRoles(['ROLE_CLIENTE'])->setPassword(hash('sha256', $sufijo));
+        $perro = (new Perro())->setNombre('Prueba')->setPropietario($cliente);
+        $paseo = (new Paseo())->setCliente($cliente)->setPerro($perro)
+            ->setEstado('en_curso')->setFechaHora(new \DateTimeImmutable('2200-01-15 12:00:00 UTC'));
+        $plan = (new Plan())->setNombre("Plan test $sufijo")->setPrecio('25.00')->setCantidadPaseos(4)->setDuracionDias(30);
+        foreach ([$admin, $cliente, $perro, $paseo, $plan] as $entidad) {
+            $em->persist($entidad);
+        }
+        $em->flush();
+        $enCurso = (int) $em->getConnection()->fetchOne("SELECT COUNT(*) FROM paseo WHERE estado = 'en_curso'");
         $client->loginUser($admin);
         $client->request('GET', '/admin/core');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Core analítico');
+        self::assertSelectorTextContains('h2', 'Indicadores observados');
+        self::assertStringContainsString('ESCENARIO SINTÉTICO - NO SON DATOS REALES', $client->getResponse()->getContent());
+        self::assertStringContainsString('Inicios de suscripciones', $client->getResponse()->getContent());
         $client->request('GET', '/admin');
         self::assertResponseIsSuccessful();
         $filas = $client->getCrawler()->filter('.admin-pending__row')->each(fn ($n) => trim($n->text()));
-        self::assertContains('En curso 3', $filas);
-        self::assertSelectorTextNotContains('.admin-bars', 'Sin datos de distribución');
+        self::assertContains('En curso '.$enCurso, $filas);
         $client->request('GET', '/admin/planes');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('$25.00', $client->getResponse()->getContent());
         $client->request('GET', '/admin/core?desde=2026-12-13&hasta=2026-12-01');
         self::assertResponseStatusCodeSame(400);
-        $cliente = $repo->findOneBy(['email' => 'cliente1@petconcierge.test']);
-        self::assertNotNull($cliente);
         $client->loginUser($cliente);
         $client->request('GET', '/admin/core');
         self::assertResponseStatusCodeSame(403);

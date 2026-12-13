@@ -1,501 +1,87 @@
+# Pet Concierge Core
 
-# 🐾 Pet Concierge Core
+Pet Concierge es una plataforma Symfony MVC para administrar paseos de mascotas y analizar clientes, suscripciones y demanda. El **Core analítico** transforma registros en indicadores, alertas, frecuencias y escenarios explicables; no asigna paseadores ni registra pagos.
 
-### Plataforma de administración MVC para paseos de mascotas
+**Estado:** implementación local disponible en este repositorio. Railway está fuera de servicio por el vencimiento del período de prueba; la antigua URL pública no está operativa. [Repositorio GitHub](https://github.com/NaimC06/ProyectoIngWebPet) · [Guía para defensa](docs/CORE_DEFENSA.md).
 
-**Proyecto académico de Ingeniería Web | Symfony 7.4 | PHP | Doctrine ORM**
+## Propósito y arquitectura
 
----
-
-## Estado y acceso local
-
-Railway está fuera de servicio por el vencimiento del período de prueba. El repositorio sigue disponible en [GitHub](https://github.com/NaimC06/ProyectoIngWebPet).
-
-El administrador puede abrir `/admin/core` en la aplicación local. La [guía del Core](docs/CORE_DEFENSA.md) explica indicadores, fórmulas y pruebas.
-
----
-
-## 📖 1. Descripción del proyecto
-
-**Pet Concierge Core** es una aplicación web desarrollada para administrar un servicio de paseos de mascotas.
-
-El sistema permite gestionar la información de clientes, paseadores, perros, planes prepagados, suscripciones y solicitudes de paseos.
-
-Esta administración constituye la fuente de información del **Core estadístico**, encargado de analizar los registros y generar indicadores sobre los usuarios y la utilización de los servicios.
-
-### Objetivo general
-
-Desarrollar una administración web basada en el patrón Modelo-Vista-Controlador (MVC), utilizando Symfony, que permita almacenar, validar, relacionar y consultar los datos necesarios para alimentar el Core de Pet Concierge.
-
-### Objetivos específicos
-
-- Administrar usuarios, perros y planes.
-- Aplicar validaciones sensibles desde el Back-End.
-- Gestionar relaciones entre tablas mediante formularios con dropdowns.
-- Almacenar información utilizando Doctrine ORM y SQLite.
-- Proteger el acceso administrativo mediante autenticación y roles.
-- Versionar el proyecto utilizando Git y GitHub.
-- Publicar la aplicación en un entorno web accesible mediante Railway.
-
----
-
-## 🛠️ 2. Tecnologías utilizadas
-
-| Tecnología | Utilización |
-|---|---|
-| PHP 8.2+ | Lenguaje de programación del Back-End |
-| Symfony 7.4 | Framework principal |
-| MVC | Arquitectura del sistema |
-| Doctrine ORM | Persistencia y relaciones entre entidades |
-| SQLite | Base de datos |
-| Twig | Plantillas y vistas |
-| Symfony Forms | Construcción de formularios |
-| Symfony Validator | Validación de datos |
-| Symfony Security | Autenticación y autorización |
-| HTML5 | Estructura de las páginas |
-| SCSS / Sass | Estilos y diseño responsive |
-| JavaScript | Interacciones de la interfaz |
-| Composer | Gestión de dependencias PHP |
-| Node.js y npm | Herramientas de desarrollo frontend |
-| Git y GitHub | Versionamiento del código |
-| Railway | Despliegue público de la aplicación |
-
----
-
-## 🏗️ 3. Arquitectura MVC
-
-El proyecto está desarrollado mediante el patrón **Modelo-Vista-Controlador**, que permite separar las responsabilidades de cada componente.
-
-### 3.1. Modelo (Model)
-
-Representa los datos y las relaciones del sistema.
-
-Las entidades están ubicadas en:
-
-`src/Entity/`
-
-Ejemplos:
-
-- `Usuario.php`
-- `Perro.php`
-- `Plan.php`
-- `Suscripcion.php`
-- `Paseo.php`
-
-Doctrine ORM relaciona estas entidades con las tablas de SQLite.
-
-### 3.2. Vista (View)
-
-Presenta la información y permite la interacción con el usuario.
-
-Las vistas se encuentran en:
-
-`templates/`
-
-Se utiliza Twig para construir formularios, tablas, páginas de registro y paneles administrativos.
-
-### 3.3. Controlador (Controller)
-
-Recibe las solicitudes HTTP, procesa formularios, coordina las validaciones y gestiona las operaciones sobre las entidades.
-
-Los controladores están ubicados en:
-
-`src/Controller/`
-
-Por ejemplo:
-
-`AdminPerroController.php`
-
-Este controlador administra el listado, creación, edición, consulta y eliminación de perros.
-
-### 3.4. Ejemplo del flujo MVC
-
-Cuando un administrador registra una mascota:
-
-1. La vista Twig muestra el formulario.
-2. El administrador introduce los datos.
-3. El controlador recibe la solicitud.
-4. Symfony valida la información.
-5. Doctrine ORM almacena el perro y su relación con el propietario.
-6. El sistema muestra el registro actualizado.
+La administración captura datos de clientes, perros, planes, suscripciones y paseos. El Core ayuda a interpretar esos datos y señalar límites de calidad.
 
 ```text
-ADMINISTRADOR
-     |
-     v
-VISTA (Twig)
-Formulario de perros
-     |
-     v
-CONTROLADOR (Symfony)
-Procesa y valida los datos
-     |
-     v
-MODELO (Doctrine ORM)
-Entidad Perro y relación Usuario
-     |
-     v
-BASE DE DATOS (SQLite)
-Guarda la información
-     |
-     v
-CORE ESTADÍSTICO
-Consulta los registros almacenados
+MVC: formularios → validación → Doctrine → SQLite
+Core: SQLite → repositorios → CoreEngine → controlador → Twig /admin/core
+                                      ↘ estadísticas, riesgos, series y simulación
 ```
 
----
+## Módulos analíticos
 
-## 📋 4. Administración del sistema
+- Estadísticas: usuarios por rol, clientes únicos con plan vigente, distribución de planes y estados de paseos.
+- Riesgos y calidad: vencimiento, saldo bajo, datos inconsistentes, clientes sin plan, cancelaciones y carga asignada.
+- Frecuencias históricas: cancelaciones y completados sobre el número de paseos cerrados.
+- Series: inicios registrados de suscripción y paseos completados por fecha programada; la fecha de alta de clientes no existe.
+- Proyecciones: media mensual y validación retrospectiva sin fuga cuando se conoce una serie completa; no se imputan meses ausentes.
+- Poisson y Monte Carlo: probabilidad de superar una capacidad hipotética, semilla reproducible y percentiles.
+- DEMOSTRACIÓN SINTÉTICA: series ficticias independientes de clientes, suscripciones y paseos, rotuladas en el panel.
 
-Pet Concierge cuenta con una interfaz administrativa independiente de la página pública.
-
-El acceso está protegido mediante el rol `ROLE_ADMIN`.
-
-### Módulos administrativos
-
-| Módulo | Ruta | Función |
-|---|---|---|
-| Dashboard | `/admin` | Visualización de indicadores |
-| Core analítico | `/admin/core` | Estadísticas, riesgos y simulaciones |
-| Usuarios | `/admin/usuarios` | Administración de usuarios |
-| Perros | `/admin/perros` | Administración de mascotas y propietarios |
-| Planes | `/admin/planes` | Gestión de planes prepagados |
-| Suscripciones | `/admin/suscripciones` | Gestión de suscripciones |
-| Paseos | `/admin/paseos` | Gestión de los servicios de paseo |
-| Reportes | `/admin/reportes` | Consulta de información estadística |
-| Riesgos | `/admin/riesgos` | Indicadores de riesgos operativos |
-
-La implementación principal demostrada en esta actividad se centra en usuarios, perros, planes, validaciones y relaciones entre tablas.
-
----
-
-## ✅ 5. Cumplimiento de los requisitos de Ingeniería Web
-
-La actividad solicita tres requisitos obligatorios.
-
-### 🚨 Requisito 1: Validación Back-End de un dato sensible
-
-Se implementó una validación de **cédula ecuatoriana** mediante PHP y Symfony Validator.
-
-Archivos relacionados:
-
-- `src/Validator/CedulaEcuatoriana.php`
-- `src/Form/RegistroType.php`
-- `src/Form/UsuarioType.php`
-- `src/Controller/RegistroController.php`
-
-La validación comprueba:
-
-1. Que la cédula contenga exactamente diez dígitos.
-2. Que el código de provincia sea válido.
-3. Que el tercer dígito corresponda al tipo permitido.
-4. Que el dígito verificador sea correcto.
-
-Además, el registro comprueba si el correo electrónico o la cédula ya están registrados.
-
-**La validación se realiza desde el servidor, antes de guardar la información en SQLite.**
-
-Esto impide depender únicamente de JavaScript para validar datos sensibles.
-
-#### Demostración
-
-1. Abrir el formulario de registro.
-2. Completar los campos obligatorios.
-3. Introducir una cédula inválida, por ejemplo `0000000000`.
-4. Enviar el formulario.
-5. Comprobar que Symfony muestra el error y rechaza el registro.
-
-El sistema verifica la estructura matemática de la cédula; no realiza una consulta de identidad al Registro Civil.
-
-### 🔗 Requisito 2: Relaciones entre tablas mediante dropdowns
-
-Se implementó una relación entre las entidades `Usuario` y `Perro`.
-
-Cada perro pertenece a un usuario registrado como cliente.
-
-En el formulario de creación de perros, el propietario no se introduce mediante un ID escrito manualmente.
-
-En su lugar se utiliza **EntityType de Symfony**, que permite seleccionar un cliente existente mediante un dropdown.
-
-Archivos relacionados:
-
-- `src/Entity/Usuario.php`
-- `src/Entity/Perro.php`
-- `src/Form/PerroType.php`
-- `src/Controller/AdminPerroController.php`
-
-#### Ejemplo de implementación
-
-```php
-->add('propietario', EntityType::class, [
-    'label' => 'Propietario',
-    'class' => Usuario::class,
-    'placeholder' => 'Selecciona un propietario',
-])
-```
-
-El formulario real también incorpora una consulta para mostrar únicamente usuarios con rol `ROLE_CLIENTE`.
-
-#### Demostración
-
-1. Iniciar sesión como administrador.
-2. Entrar en `Perros`.
-3. Seleccionar `Nuevo perro`.
-4. Completar el nombre, raza, edad y tamaño.
-5. Seleccionar un propietario desde el dropdown.
-6. Guardar el perro.
-7. Comprobar que aparece asociado al cliente seleccionado.
-
-Esta implementación evita que el administrador escriba manualmente las claves foráneas.
-
-### 🌍 Requisito 3: Git, README y despliegue
-
-El proyecto utiliza Git para gestionar las versiones del código fuente.
-
-Se encuentra publicado en GitHub:
-
-**[Repositorio ProyectoIngWebPet](https://github.com/NaimC06/ProyectoIngWebPet)**
-
-El repositorio contiene:
-
-- Código fuente de Symfony.
-- Entidades y controladores.
-- Formularios y validadores.
-- Plantillas Twig.
-- Estilos SCSS.
-- Migraciones de Doctrine.
-- Configuración del proyecto.
-- Documentación en `README.md`.
-
-#### Despliegue público
-
-El despliegue Railway está fuera de servicio por el vencimiento del período de prueba. El Core puede ejecutarse localmente siguiendo las instrucciones de este documento.
-
----
-
-## 🔐 6. Seguridad y autenticación
-
-El proyecto incorpora Symfony Security para controlar el acceso a las diferentes áreas.
-
-### Roles
-
-| Rol | Descripción |
-|---|---|
-| `ROLE_ADMIN` | Administración del sistema |
-| `ROLE_CLIENTE` | Usuarios propietarios de mascotas |
-| `ROLE_PASEADOR` | Usuarios que ofrecen servicios de paseo |
-
-Medidas implementadas:
-
-- Contraseñas almacenadas mediante hashes seguros.
-- Autenticación con Symfony Security.
-- Protección de rutas administrativas.
-- Tokens CSRF en los formularios.
-- Validación de datos desde PHP.
-- Restricción de roles durante el registro público.
-
-Las credenciales privadas no están incluidas en este repositorio.
-
----
-
-## 📂 7. Estructura del proyecto
+## Código
 
 ```text
-pet-concierge-core/
-|
-|-- assets/
-|   |-- styles/          Estilos SCSS y CSS
-|   |-- app.js           JavaScript principal
-|
-|-- bin/
-|   |-- console          Consola Symfony
-|
-|-- config/              Configuración del sistema
-|
-|-- public/
-|   |-- resources/
-|   |   |-- images/      Recursos gráficos
-|   |-- index.php        Punto de entrada web
-|
-|-- src/
-|   |-- Controller/      Controladores MVC
-|   |-- Entity/          Entidades Doctrine
-|   |-- Form/            Formularios Symfony
-|   |-- Repository/      Acceso a datos
-|   |-- Service/         Lógica del Core
-|   |-- Validator/       Validaciones Back-End
-|   |-- Command/         Comandos de consola
-|   |-- Migrations/      Migraciones
-|
-|-- templates/           Plantillas Twig
-|-- tests/               Pruebas
-|-- translations/        Traducciones
-|
-|-- composer.json
-|-- composer.lock
-|-- package.json
-|-- package-lock.json
-|-- .gitignore
-|-- README.md
+src/Core/
+├── CoreEngine.php                  Orquesta repositorios, KPIs y alertas
+├── Statistics/Estadistica.php      Media, mediana y desviación poblacional
+├── Risk/Riesgos.php                Umbrales y evidencia
+├── Probability/Probabilidad.php    Frecuencias y Poisson
+├── Forecast/SeriesTemporales.php   Conteos y cobertura de series
+├── Forecast/Pronostico.php         Media mensual y validación retrospectiva
+├── Forecast/Demostracion.php       Datos sintéticos separados
+└── Simulation/Simulacion.php       Monte Carlo reproducible
 ```
 
----
+[CoreEngine](src/Core/CoreEngine.php) · [Estadística](src/Core/Statistics/Estadistica.php) · [Riesgos](src/Core/Risk/Riesgos.php) · [Probabilidad](src/Core/Probability/Probabilidad.php) · [Series](src/Core/Forecast/SeriesTemporales.php) · [Pronóstico](src/Core/Forecast/Pronostico.php) · [Demostración](src/Core/Forecast/Demostracion.php) · [Simulación](src/Core/Simulation/Simulacion.php) · [Controlador](src/Controller/AdminCoreController.php) · [Vista](templates/admin/core.html.twig).
 
-## 💻 8. Instalación y ejecución local
+## Fórmulas y ejemplos reproducibles
 
-### Requisitos previos
+| Método | Fórmula y variables | Ejemplo comprobado | Origen y límites |
+|---|---|---|---|
+| Media | Σx/N, N observaciones | [1, 2, 3, 4] → 2,5 | Conteos disponibles; no representa capacidad. |
+| Frecuencia | eventos / N cerrados | 1 cancelación / 2 cerrados → 50 % | Histórica, no probabilidad futura calibrada. |
+| Poisson | P(X>k)=1−Σᵢ₌₀ᵏ e⁻λ λⁱ/i! | λ=1, k=0 → 1−e⁻¹ | Tasa constante e independencia, misma unidad temporal. |
+| Pronóstico | media mensual; 1, 2 y 3 meses | [1,2,3,4,5,6] → error retrospectivo 3 | Último mes reservado; seis meses completos. No promete precisión. |
+| Monte Carlo | simulaciones Poisson, proporción X>capacidad | λ=5, capacidad 6, semilla 42 | Capacidad hipotética; percentiles simulados. |
 
-- PHP 8.2 o superior.
-- Composer.
-- Node.js y npm.
-- Extensión SQLite para PHP.
-- Symfony CLI (recomendado).
+El error del pronóstico es absoluto sobre un único mes reservado; se compara con el error de usar el último mes de entrenamiento. La variación compara el primer y el último mes y no se calcula cuando el primero es cero. Los 30/60/90 días aproximan uno/dos/tres meses; ±20 % es sensibilidad, no intervalo de confianza.
 
-### Paso 1. Clonar el repositorio
+## Qué significan los indicadores
 
-```bash
-git clone https://github.com/NaimC06/ProyectoIngWebPet.git
-cd ProyectoIngWebPet
+- **Vigente:** estado activa y fecha de inicio ≤ día de Ecuador ≤ fecha de fin, ambas inclusivas. **Disponible:** vigente y al menos un paseo disponible.
+- **Cliente único:** cada cliente cuenta una vez, aunque tenga varias suscripciones. La distribución de planes cuenta suscripciones.
+- **Valor nominal:** suma los precios actuales de los planes vinculados; no equivale a pagos, ingresos ni precios históricos.
+- **Riesgo:** regla académica con evidencia y umbral, no una probabilidad calibrada. La carga mide paseos asignados, no capacidad disponible.
+- **Frecuencia de cancelación:** cancelados / (cancelados + completados); se muestra N y se advierte sobre muestras pequeñas.
+
+Los registros locales incluyen cuentas de demostración y pueden tener origen mixto. No hay cobertura histórica verificada ni fecha de alta de usuarios: los pronósticos observados permanecen no disponibles. Los inicios de suscripciones no implican venta cobrada ni adquisición de cliente. Los paseos completados se agrupan por fecha programada, no por una fecha comprobada de finalización. Los ejemplos sintéticos nunca se incorporan a SQLite ni a KPIs observados.
+
+## Ejecución local en Windows
+
+Requisitos: PHP con SQLite, Composer y dependencias del proyecto. PHPUnit 13 requiere PHP 8.4 o superior. Para preparar un entorno nuevo, instalar dependencias con `composer install`, configurar localmente `DATABASE_URL` con SQLite y aplicar las migraciones adecuadas a una base nueva. No sobrescribir una base existente.
+
+```powershell
+php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
-### Paso 2. Instalar dependencias
+Abrir `http://127.0.0.1:8000`, iniciar sesión con una cuenta administradora existente y entrar en `/admin/core`. No se incluyen credenciales.
 
-```bash
-composer install
-npm install
-```
+## Pruebas aisladas
 
-### Paso 3. Configurar el entorno local
+Seguir los comandos de [pruebas aisladas](docs/CORE_DEFENSA.md#pruebas-aisladas-en-powershell): crean una copia con `sqlite3.backup`, verifican integridad y ruta efectiva antes de PHPUnit y no modifican la base original. También se comprueban PHP, Twig, contenedor y rutas.
 
-Crear el archivo `.env.local` en la raíz del proyecto.
+## Requisitos académicos MVC
 
-Ejemplo:
+1. Validación de cédula ecuatoriana en el servidor mediante [CedulaEcuatoriana](src/Validator/CedulaEcuatoriana.php); comprueba estructura y dígito verificador, no certifica identidad.
+2. Relación usuario–perro y selección de propietario mediante `EntityType` en [PerroType](src/Form/PerroType.php).
+3. Arquitectura MVC, CRUD administrativo con rutas protegidas, Git y documentación. GitHub aloja el código; Railway está fuera de servicio.
 
-```dotenv
-APP_ENV=dev
-DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"
-```
+## Limitaciones y trabajo futuro
 
-Las contraseñas y los secretos deben configurarse mediante variables locales y no deben publicarse en GitHub.
-
-### Paso 4. Ejecutar migraciones
-
-```bash
-php bin/console doctrine:migrations:migrate --no-interaction
-```
-
-### Paso 5. Compilar los estilos
-
-```bash
-npm run styles:build
-```
-
-### Paso 6. Iniciar el servidor Symfony
-
-```bash
-symfony server:start
-```
-
-Abrir en el navegador:
-
-http://127.0.0.1:8000
-
-Esta dirección funciona únicamente en el equipo local.
-
-La instancia anterior de Railway está fuera de servicio.
-
----
-
-## 🧪 9. Verificación técnica
-
-Comandos utilizados para comprobar la estructura de la aplicación.
-
-### Validación de Doctrine
-
-```bash
-php bin/console doctrine:schema:validate
-```
-
-### Validación de Twig
-
-```bash
-php bin/console lint:twig templates/
-```
-
-### Consulta de rutas
-
-```bash
-php bin/console debug:router
-```
-
-### Compilación de Sass
-
-```bash
-npm run styles:build
-```
-
-### Migraciones
-
-```bash
-php bin/console doctrine:migrations:status
-```
-
----
-
-## 📊 10. Relación con el Core estadístico
-
-El módulo administrativo es responsable de registrar y mantener la información necesaria para el análisis del servicio.
-
-Los datos pueden utilizarse para calcular:
-
-- Cantidad de usuarios.
-- Cantidad de clientes y paseadores.
-- Número de perros registrados.
-- Planes disponibles.
-- Suscripciones registradas.
-- Paseos programados y completados.
-- Indicadores de utilización de servicios.
-
-El proyecto incluye `AnalisisService.php`, encargado de obtener y procesar información para los indicadores implementados.
-
-El alcance de los análisis depende de los datos efectivamente registrados. Los valores de demostración no representan necesariamente pagos reales ni actividad comercial.
-
----
-
-## 🎬 11. Demostración de la actividad
-
-Para la presentación de Ingeniería Web se propone el siguiente recorrido:
-
-| Tiempo aproximado | Actividad |
-|---|---|
-| 0:00–0:30 | Presentar Pet Concierge y el objetivo del Core |
-| 0:30–1:15 | Mostrar la administración MVC y el dashboard |
-| 1:15–2:15 | Demostrar la validación Back-End de la cédula |
-| 2:15–3:15 | Crear un perro utilizando el dropdown de propietarios |
-| 3:15–4:00 | Mostrar GitHub, README y Railway |
-
-Durante la demostración se explican los tres requisitos obligatorios:
-
-**1. Validación sensible en Back-End.**
-
-**2. Relaciones entre tablas mediante dropdowns.**
-
-**3. Versionamiento Git y estado del despliegue.**
-
----
-
-## 📌 12. Alcance del proyecto
-
-Esta entrega corresponde a la administración MVC que alimenta el Core aprobado de Pet Concierge.
-
-El proyecto se concentra en la gestión y validación de información. Funcionalidades como pagos electrónicos reales, geolocalización en vivo y asignación automatizada de paseadores quedan fuera del alcance de esta entrega.
-
----
-
-### 🐾 Pet Concierge Core
-
-**Proyecto de Ingeniería Web — Administración MVC con Symfony 7.4**
-
-🌐 **Railway:** fuera de servicio por vencimiento del período de prueba.
-
-💻 **Repositorio:** https://github.com/NaimC06/ProyectoIngWebPet
+La calidad y representatividad dependen de los registros y su procedencia. El sistema no guarda una fecha fiable de alta de clientes ni pagos, precios históricos, cobertura completa o capacidad real. Los umbrales son académicos. Antes de pronosticar datos reales se necesita trazabilidad de origen, cobertura temporal y validación con más períodos. No hay IA predictiva ni promesa de precisión.

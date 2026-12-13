@@ -13,6 +13,14 @@ class SuscripcionRepository extends ServiceEntityRepository
         parent::__construct($registry, Suscripcion::class);
     }
 
+    public function paraAnalisis(): array
+    {
+        return $this->createQueryBuilder('s')
+            ->leftJoin('s.usuario', 'usuario')->addSelect('usuario')
+            ->leftJoin('s.plan', 'plan')->addSelect('plan')
+            ->getQuery()->getResult();
+    }
+
     public function findActivas(): array
     {
         return $this->createQueryBuilder('s')

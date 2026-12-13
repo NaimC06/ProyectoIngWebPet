@@ -73,67 +73,83 @@ final class CorePrepararSuscripcionesCommand extends Command
                 return Command::FAILURE;
             }
 
+            foreach ($historial as $registro) {
+                if (!$registro->getFechaInicio() || !$registro->getFechaFin() || !$registro->getPlan()
+                    || $registro->getFechaInicio()->format('Y-m-d') > $registro->getFechaFin()->format('Y-m-d')) {
+                    $output->writeln('<error>Historial incompleto o incoherente; no se realizaron cambios.</error>');
+                    return Command::FAILURE;
+                }
+            }
             $datos[] = [$cliente, $historial];
         }
 
-        $creadas = 0;
-        $vencidas = 0;
+        $conexion = $this->em->getConnection();
+        $conexion->beginTransaction();
+        try {
+            $creadas = 0;
+            $vencidas = 0;
 
-        foreach ($datos as [$cliente, $historial]) {
+            foreach ($datos as [$cliente, $historial]) {
 
-            $yaTienePlan = false;
+                $yaTienePlan = false;
 
-            foreach ($historial as $anterior) {
+                foreach ($historial as $anterior) {
 
-                // Una suscripción vigente necesita estado y fechas válidas.
-                if (
-                    $anterior->getEstado() === 'activa'
-                    && $anterior->getFechaInicio()->format('Y-m-d') <= $hoy->format('Y-m-d')
-                    && $anterior->getFechaFin()->format('Y-m-d') >= $hoy->format('Y-m-d')
-                ) {
-                    $yaTienePlan = true;
+                    // Una suscripción vigente necesita estado y fechas válidas.
+                    if (
+                        $anterior->getEstado() === 'activa'
+                        && $anterior->getFechaInicio()->format('Y-m-d') <= $hoy->format('Y-m-d')
+                        && $anterior->getFechaFin()->format('Y-m-d') >= $hoy->format('Y-m-d')
+                    ) {
+                        $yaTienePlan = true;
+                    }
+
+                    // Conservamos el registro histórico, pero corregimos su estado.
+                    if (
+                        $anterior->getEstado() === 'activa'
+                        && $anterior->getFechaFin()->format('Y-m-d') < $hoy->format('Y-m-d')
+                    ) {
+                        $anterior->setEstado('vencida');
+                        $vencidas++;
+                    }
                 }
 
-                // Conservamos el registro histórico, pero corregimos su estado.
-                if (
-                    $anterior->getEstado() === 'activa'
-                    && $anterior->getFechaFin()->format('Y-m-d') < $hoy->format('Y-m-d')
-                ) {
-                    $anterior->setEstado('vencida');
-                    $vencidas++;
+                // Evita crear duplicados si ejecutamos el comando nuevamente.
+                if ($yaTienePlan) {
+                    continue;
                 }
+
+                $plan = $historial[0]->getPlan();
+
+                if ($plan->getDuracionDias() < 30) {
+                    $plan = $planMensual;
+                }
+
+                // Creamos una nueva suscripción de demostración.
+                $nueva = new Suscripcion();
+
+                $nueva->setUsuario($cliente);
+                $nueva->setPlan($plan);
+                $nueva->setFechaInicio($hoy);
+                $nueva->setFechaFin(
+                    $hoy->modify('+' . $plan->getDuracionDias() . ' days')
+                );
+
+                $nueva->setPaseosUtilizados(0);
+                $nueva->setEstado('activa');
+
+                $this->em->persist($nueva);
+                $creadas++;
             }
 
-            // Evita crear duplicados si ejecutamos el comando nuevamente.
-            if ($yaTienePlan) {
-                continue;
-            }
-
-            $plan = $historial[0]->getPlan();
-
-            if ($plan->getDuracionDias() < 30) {
-                $plan = $planMensual;
-            }
-
-            // Creamos una nueva suscripción de demostración.
-            $nueva = new Suscripcion();
-
-            $nueva->setUsuario($cliente);
-            $nueva->setPlan($plan);
-            $nueva->setFechaInicio($hoy);
-            $nueva->setFechaFin(
-                $hoy->modify('+' . $plan->getDuracionDias() . ' days')
-            );
-
-            $nueva->setPaseosUtilizados(0);
-            $nueva->setEstado('activa');
-
-            $this->em->persist($nueva);
-            $creadas++;
+            // Guardamos todas las modificaciones mediante Doctrine.
+            $this->em->flush();
+            $conexion->commit();
+        } catch (\Throwable $error) {
+            $conexion->rollBack();
+            $output->writeln('<error>No se guardaron cambios: revise el historial y la conexión.</error>');
+            return Command::FAILURE;
         }
-
-        // Guardamos todas las modificaciones mediante Doctrine.
-        $this->em->flush();
 
         $output->writeln('');
         $output->writeln('<info>CORE - SUSCRIPCIONES PREPARADAS</info>');

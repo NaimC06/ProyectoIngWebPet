@@ -13,6 +13,13 @@ class PaseoRepository extends ServiceEntityRepository
         parent::__construct($registry, Paseo::class);
     }
 
+    public function paraAnalisis(): array
+    {
+        return $this->createQueryBuilder('p')
+            ->leftJoin('p.paseador', 'paseador')->addSelect('paseador')
+            ->getQuery()->getResult();
+    }
+
     public function findByCliente(int $clienteId): array
     {
         return $this->createQueryBuilder('p')

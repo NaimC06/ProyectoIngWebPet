@@ -2,10 +2,9 @@
 
 namespace App\Core;
 
-use App\Core\Forecast\Pronostico;
+use App\Core\Forecast\SeriesTemporales;
 use App\Core\Probability\Probabilidad;
 use App\Core\Risk\Riesgos;
-use App\Core\Simulation\Simulacion;
 use App\Core\Statistics\Estadistica;
 use App\Entity\Suscripcion;
 use App\Repository\PaseoRepository;
@@ -20,27 +19,22 @@ final class CoreEngine
         private PaseoRepository $paseos,
         private Estadistica $estadistica,
         private Probabilidad $probabilidad,
-        private Pronostico $pronostico,
-        private Simulacion $simulacion,
         private Riesgos $riesgos,
+        private SeriesTemporales $series,
     ) {
     }
 
     public static function vigente(Suscripcion $suscripcion, \DateTimeInterface $fecha): bool
     {
-        $inicio = $suscripcion->getFechaInicio();
-        $fin = $suscripcion->getFechaFin();
-        $dia = $fecha->format('Y-m-d');
-        return $suscripcion->getEstado() === 'activa' && $inicio && $fin
-            && $inicio->format('Y-m-d') <= $dia && $fin->format('Y-m-d') >= $dia;
+        return $suscripcion->estaVigente($fecha);
     }
 
     public function calcular(?\DateTimeImmutable $desde = null, ?\DateTimeImmutable $hasta = null): array
     {
         $hoy = new \DateTimeImmutable('today', new \DateTimeZone('America/Guayaquil'));
         $usuarios = $this->usuarios->findAll();
-        $suscripciones = $this->suscripciones->findAll();
-        $paseos = $this->paseos->findAll();
+        $suscripciones = $this->suscripciones->paraAnalisis();
+        $paseos = $this->paseos->paraAnalisis();
         $roles = ['clientes' => 0, 'paseadores' => 0, 'administradores' => 0];
         foreach ($usuarios as $usuario) {
             foreach (['ROLE_CLIENTE' => 'clientes', 'ROLE_PASEADOR' => 'paseadores', 'ROLE_ADMIN' => 'administradores'] as $rol => $clave) {
@@ -56,7 +50,11 @@ final class CoreEngine
         $nominal = 0.0;
         $nominalVigente = 0.0;
         $alertas = [];
+        $inicios = [];
         foreach ($suscripciones as $s) {
+            if ($s->getFechaInicio()) {
+                $inicios[] = $s->getFechaInicio();
+            }
             $plan = $s->getPlan();
             $usuario = $s->getUsuario();
             $vigente = self::vigente($s, $hoy);
@@ -81,6 +79,8 @@ final class CoreEngine
         $estados = ['programado' => 0, 'en_curso' => 0, 'completado' => 0, 'cancelado' => 0];
         $carga = [];
         $mensual = [];
+        $fechasCompletados = [];
+        $zona = new \DateTimeZone('America/Guayaquil');
         foreach ($paseos as $paseo) {
             $fecha = $paseo->getFechaHora();
             $estado = $paseo->getEstado();
@@ -88,10 +88,14 @@ final class CoreEngine
                 $alertas[] = $this->riesgos->alerta('PASEO_INVALIDO', 'alto', 'Paseo #'.($paseo->getId() ?? 'sin ID'), $hoy, 'fecha y estado válidos', 'Registro incompleto o estado desconocido', 'Revisar el paseo.');
                 continue;
             }
+            $fecha = \DateTimeImmutable::createFromInterface($fecha)->setTimezone($zona);
             if (($desde && $fecha < $desde) || ($hasta && $fecha > $hasta)) {
                 continue;
             }
             $estados[$estado]++;
+            if ($estado === 'completado') {
+                $fechasCompletados[] = $fecha;
+            }
             if ($paseo->getPaseador()) {
                 $nombre = $paseo->getPaseador()->getNombreCompleto();
                 $carga[$nombre] = ($carga[$nombre] ?? 0) + 1;
@@ -104,30 +108,37 @@ final class CoreEngine
         $cerrados = $estados['cancelado'] + $estados['completado'];
         $periodo = ($desde ? $desde->format('Y-m-d') : 'sin fecha inicial').' a '.($hasta ? $hasta->format('Y-m-d') : 'sin fecha final');
         $alertas = array_merge($alertas, $this->riesgos->globales($sinPlan, $estados['cancelado'], $cerrados, $carga, $hoy, $periodo));
-        $serie = [];
-        $actual = $hoy->modify('first day of this month');
-        $periodoCompleto = (!$desde || $desde <= $actual->modify('-6 months')) && (!$hasta || $hasta >= $actual->modify('-1 second'));
-        for ($i = 6; $i >= 1; $i--) {
-            $clave = $actual->modify("-$i months")->format('Y-m');
-            if (!$periodoCompleto || !array_key_exists($clave, $mensual)) {
-                $serie = [];
-                break;
-            }
-            $serie[$clave] = $mensual[$clave];
-        }
-        $pronostico = $this->pronostico->calcular($serie);
-        $simulacion = $pronostico['disponible'] && $pronostico['horizontes'][30] <= 100
-            ? $this->simulacion->ejecutar($pronostico['horizontes'][30], 20) : null;
+        $seriesReales = [
+            'clientes' => $this->series->evaluar([], false),
+            'suscripciones' => $this->series->evaluar($this->series->contar($inicios), false),
+            'paseos' => $this->series->evaluar($this->series->contar($fechasCompletados), false),
+        ];
+        $pronostico = $seriesReales['paseos']['pronostico'];
+        $simulacion = null;
         return [
-            'fecha' => $hoy->format('Y-m-d'), 'roles' => $roles, 'totalUsuarios' => count($usuarios),
-            'clientesVigentes' => count($clientes), 'porcentajeClientes' => $roles['clientes'] > 0 ? 100 * count($clientes) / $roles['clientes'] : null, 'suscripcionesVigentes' => $activos, 'sinPlan' => $sinPlan,
-            'planes' => $planes, 'planesVigentes' => $planesVigentes, 'valorNominal' => $nominal,
-            'valorNominalVigente' => $nominalVigente, 'estados' => $estados, 'totalPaseos' => $n,
-            'carga' => $carga, 'estadisticaCarga' => $this->estadistica->resumen(array_values($carga)),
+            'fecha' => $hoy->format('Y-m-d'),
+            'roles' => $roles,
+            'totalUsuarios' => count($usuarios),
+            'clientesVigentes' => count($clientes),
+            'porcentajeClientes' => $roles['clientes'] > 0 ? 100 * count($clientes) / $roles['clientes'] : null,
+            'suscripcionesVigentes' => $activos,
+            'sinPlan' => $sinPlan,
+            'planes' => $planes,
+            'planesVigentes' => $planesVigentes,
+            'valorNominal' => $nominal,
+            'valorNominalVigente' => $nominalVigente,
+            'estados' => $estados,
+            'totalPaseos' => $n,
+            'carga' => $carga,
+            'estadisticaCarga' => $this->estadistica->resumen(array_values($carga)),
             'cancelacion' => $this->probabilidad->frecuencia($estados['cancelado'], $cerrados),
             'completado' => $this->probabilidad->frecuencia($estados['completado'], $cerrados),
-            'cerrados' => $cerrados, 'mensual' => $mensual, 'pronostico' => $pronostico,
-            'simulacion' => $simulacion, 'alertas' => $alertas,
+            'cerrados' => $cerrados,
+            'mensual' => $mensual,
+            'pronostico' => $pronostico,
+            'simulacion' => $simulacion,
+            'seriesReales' => $seriesReales,
+            'alertas' => array_values(array_unique($alertas, SORT_REGULAR)),
         ];
     }
 }

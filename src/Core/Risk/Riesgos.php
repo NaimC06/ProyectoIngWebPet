@@ -19,11 +19,12 @@ final class Riesgos
         $fin = $s->getFechaFin();
         $estado = $s->getEstado();
         $invalida = !$inicio || !$fin || !$s->getPlan() || !$s->getUsuario()
-            || ($inicio && $fin && $inicio > $fin)
+            || ($inicio && $fin && $inicio->format('Y-m-d') > $fin->format('Y-m-d'))
             || !in_array($estado, ['activa', 'vencida', 'cancelada'], true)
             || $s->getPaseosIncluidos() < 0 || $s->getPaseosUtilizados() < 0
             || $s->getPaseosUtilizados() > $s->getPaseosIncluidos()
-            || ($estado === 'activa' && $fin && $fin->format('Y-m-d') < $hoy->format('Y-m-d'));
+            || ($estado === 'activa' && $fin && $fin->format('Y-m-d') < $hoy->format('Y-m-d'))
+            || ($estado === 'activa' && $inicio && $inicio->format('Y-m-d') > $hoy->format('Y-m-d'));
         $identificador = 'Suscripción #'.($s->getId() ?? 'sin ID');
         if ($invalida) {
             $alertas[] = $this->alerta('DATOS_INCONSISTENTES', 'alto', $identificador, $hoy, 'fechas, relaciones, estado o uso', 'Registro inconsistente', 'Revisar el historial.');
@@ -46,18 +47,18 @@ final class Riesgos
             $alertas[] = $this->alerta('SIN_PLAN', 'medio', "$sinPlan clientes", $hoy, 'al menos 1', 'Clientes sin plan vigente', 'Revisar suscripciones.');
         }
         if ($cerrados >= self::CANCELACIONES_MINIMO && $cancelados / $cerrados > self::CANCELACIONES_UMBRAL) {
-            $alertas[] = $this->alerta('CANCELACIONES', 'alto', "$cancelados de $cerrados cerrados; $periodo", $hoy, '>30%, N≥5', 'Frecuencia histórica elevada; no predice cancelaciones futuras', 'Revisar causas.');
+            $alertas[] = $this->alerta('CANCELACIONES', 'alto', "$cancelados de $cerrados cerrados; $periodo", $hoy, '>30%, N≥5', 'Frecuencia histórica elevada; no predice cancelaciones futuras', 'Revisar causas.', (string) $cerrados);
         }
         foreach ($carga as $nombre => $cantidad) {
             if ($cantidad > self::CARGA_UMBRAL) {
-                $alertas[] = $this->alerta('CARGA', 'medio', "$nombre: $cantidad paseos; $periodo", $hoy, '>20 paseos', 'Carga elevada en el período', 'Revisar distribución.');
+                $alertas[] = $this->alerta('CARGA', 'medio', "Paseador asignado: $cantidad paseos; $periodo", $hoy, '>20 paseos', 'Carga elevada en el período', 'Revisar distribución.');
             }
         }
         return $alertas;
     }
 
-    public function alerta(string $codigo, string $nivel, string $evidencia, \DateTimeInterface $fecha, string $umbral, string $explicacion, string $accion): array
+    public function alerta(string $codigo, string $nivel, string $evidencia, \DateTimeInterface $fecha, string $umbral, string $explicacion, string $accion, string $denominador = 'No aplica'): array
     {
-        return compact('codigo', 'nivel', 'evidencia', 'umbral', 'explicacion', 'accion') + ['fecha' => $fecha->format('Y-m-d')];
+        return compact('codigo', 'nivel', 'evidencia', 'umbral', 'explicacion', 'accion', 'denominador') + ['fecha' => $fecha->format('Y-m-d')];
     }
 }

@@ -22,11 +22,11 @@ final class AdminCoreController extends AbstractController
             if ($valor === '') {
                 return null;
             }
-            $fecha = \DateTimeImmutable::createFromFormat('!Y-m-d', $valor);
+            $fecha = \DateTimeImmutable::createFromFormat('!Y-m-d', $valor, new \DateTimeZone('America/Guayaquil'));
             if (!$fecha || $fecha->format('Y-m-d') !== $valor) {
                 throw new \InvalidArgumentException();
             }
-            return $fin ? $fecha->setTime(23, 59, 59) : $fecha;
+            return $fin ? $fecha->setTime(23, 59, 59, 999999) : $fecha;
         };
         try {
             $inicio = $parsear($desde);

@@ -137,15 +137,28 @@ class Suscripcion
         return $this->creadoEn;
     }
 
+    public function estaVigente(?\DateTimeInterface $instante = null): bool
+    {
+        if ($this->estado !== 'activa' || !$this->fechaInicio || !$this->fechaFin) {
+            return false;
+        }
+        // Las fechas DATE son días civiles; solo el instante de corte cambia de zona.
+        $zona = new \DateTimeZone('America/Guayaquil');
+        $corte = $instante ? \DateTimeImmutable::createFromInterface($instante)->setTimezone($zona) : new \DateTimeImmutable('now', $zona);
+        $inicio = $this->fechaInicio->format('Y-m-d');
+        $fin = $this->fechaFin->format('Y-m-d');
+        $dia = $corte->format('Y-m-d');
+        return $inicio <= $fin && $inicio <= $dia && $dia <= $fin;
+    }
+
+    public function puedeUtilizarPaseos(?\DateTimeInterface $instante = null): bool
+    {
+        return $this->estaVigente($instante) && $this->getPaseosDisponibles() > 0;
+    }
+
     public function estaActiva(): bool
     {
-        $now = new \DateTimeImmutable();
-        return $this->estado === 'activa'
-            && $this->fechaInicio !== null
-            && $this->fechaFin !== null
-            && $this->fechaInicio <= $now
-            && $this->fechaFin >= $now
-            && $this->getPaseosDisponibles() > 0;
+        return $this->estaVigente();
     }
 
     public function __toString(): string

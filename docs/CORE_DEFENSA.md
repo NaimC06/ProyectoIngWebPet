@@ -1,27 +1,40 @@
-# Guía del Core analítico
+# Defensa del Core analítico
 
-## Recorrido y límites
-SQLite → repositorios Doctrine → `src/Core/CoreEngine.php` → `AdminCoreController` → Twig. `/admin/core` exige `ROLE_ADMIN`; el filtro afecta los paseos, no el corte actual de suscripciones (zona America/Guayaquil). Los registros operativos pueden contener demostraciones y no constituyen una muestra representativa.
+## Recorrido
 
-`CoreEngine` cuenta clientes únicos por ID. Una suscripción vigente tiene estado activa y fecha de inicio ≤ fecha de corte ≤ fecha de fin; los paseos disponibles son otra medida. Los planes vigentes se distribuyen por suscripción, no por cliente. El nominal histórico y vigente suma el precio actual de cada plan asignado; no hay historial de precios ni módulo de pagos, por lo que no son ingresos. Los precios son dólares decimales.
+1. El administrador registra información mediante MVC y Doctrine en SQLite.
+2. Los repositorios entregan usuarios, suscripciones y paseos a `CoreEngine`.
+3. El motor calcula indicadores y llama a las clases de estadísticas, series y riesgos.
+4. `AdminCoreController` valida fechas y permisos; Twig muestra resultados en `/admin/core`.
+5. `Demostracion` genera series ficticias en memoria separadas de los registros locales.
 
-## Fórmulas y alertas
-- `Statistics/Estadistica`: media = suma/N, mediana central y desviación poblacional = raíz de la media de diferencias cuadradas. N es el número de paseadores con paseos en el período.
-- `Probability/Probabilidad`: frecuencia = cancelados o completados / paseos cerrados; sin N se muestra sin datos. Poisson usa P(X>k)=1−Σ(exp(−λ)λⁱ/i!) y supone tasa constante e independencia, con λ entre 0 y 100. No valida probabilidades futuras.
-- `Risk/Riesgos`: vencimiento en siete días o menos; un paseo disponible o menos; cliente sin plan; relaciones, fechas, estado o uso incoherentes; cancelaciones >30 % con N≥5 paseos cerrados; carga >20 paseos en el período. Cada alerta muestra evidencia, fecha, umbral, nivel y acción. No son probabilidades de daño.
-- `Forecast/Pronostico`: exige al menos seis meses ordenados y consecutivos con valores conocidos, incluso cero cuando esté comprobado. Reserva el último mes y calcula su error absoluto frente a la media de los meses previos; usa después toda la serie para la media. Los horizontes 30/60/90 aproximan uno/dos/tres meses. ±20 % es sensibilidad, no intervalo de confianza. Meses sin registros no se interpretan como cero.
-- `Forecast/Demostracion`: seis meses ficticios fijos, separados de los registros observados. No se inventan fechas de alta de usuarios. Las proyecciones de altas no están disponibles por falta de historial fiable.
-- `Simulation/Simulacion`: Poisson por producto de uniformes, semilla 42, entre 100 y 10.000 iteraciones. La media, percentiles 5 y 95 y proporción de excesos dependen de los supuestos; la capacidad mostrada es hipotética.
+El filtro solo afecta paseos y carga; los inicios de suscripción y las cifras de usuarios y planes se muestran para el conjunto completo. Las fechas ingresadas son días inclusivos de `America/Guayaquil`. Los campos de fecha de plan son días civiles; las horas de paseos se convierten a dicha zona. SQLite no guarda zona en el campo datetime, por lo que la interpretación depende de la zona utilizada al guardar e hidratar cada registro.
 
-## Tres demostraciones
-1. En `/admin/core`, comparar clientes únicos vigentes con el total y verificar el porcentaje: clientes vigentes / total × 100.
-2. Comparar cancelaciones con paseos cerrados, mostrando N; la regla solo alerta si N≥5 y la frecuencia supera 30 %.
-3. En DEMOSTRACIÓN, explicar que la media y el error absoluto usan una serie ficticia separada, y comparar Poisson teórica con Monte Carlo de semilla fija.
+## Fórmulas, muestras y riesgos
 
-## Ejecución y pruebas aisladas en PowerShell
-Iniciar localmente con `php -S 127.0.0.1:8000 -t public public/index.php`; iniciar sesión como administrador y abrir `http://127.0.0.1:8000/admin/core`.
+- Vigencia: estado activa y fecha inicial ≤ día local ≤ fecha final. El saldo no cambia la vigencia; para usar paseos además se requiere saldo > 0. Clientes se deduplican por ID.
+- Media = Σx/N; desviación poblacional = √(Σ(x−media)²/N). Frecuencia de cancelación = cancelados / paseos cerrados; sin denominador no hay frecuencia. La alerta usa >30 % con N≥5.
+- Las reglas académicas incluyen vencimiento en ≤7 días, saldo ≤1, ausencia de plan, fechas/uso/relaciones inconsistentes y más de 20 paseos asignados en el período. Son umbrales de análisis, no probabilidades validadas ni mediciones de capacidad.
+- Poisson: P(X>k)=1−Σ de i=0 a k de e⁻λ λⁱ/i!. λ y capacidad usan el mismo período; se supone tasa constante e independencia. Monte Carlo reproduce muestras con semilla 42 y de 100 a 10.000 iteraciones.
+- Pronóstico: seis o más meses completos, ordenados y consecutivos, con ceros conocidos; se reserva el último mes y se mide error absoluto. La referencia es el último valor del entrenamiento. Tras validar, se usa la media de todos los meses; 30/60/90 días aproximan 1/2/3 meses. El ±20 % es sensibilidad, no confianza estadística. Una sola prueba retrospectiva no permite medir robustez.
 
-La integración requiere una copia aislada de SQLite. Este ejemplo crea un archivo nuevo ignorado por Git mediante la API de respaldo, comprueba integridad y claves foráneas, y configura ambas variables en la sesión actual:
+En datos locales no se comprueba cobertura ni procedencia suficiente para pronosticar; no se crean ceros ni fechas de alta. `fechaInicio` representa inicio de plan, no venta; la fecha de un paseo completado es la programada, no necesariamente la de su finalización. Los datos demostrativos fijos cubren las tres magnitudes y no se guardan en la base.
+
+## Preguntas y ejemplos comprobables
+
+- ¿Por qué cuatro planes no siempre son cuatro clientes? Una persona puede tener varias suscripciones; se cuenta por ID.
+- ¿Puede una suscripción sin paseos estar vigente? Sí, hasta su fecha final inclusive; no puede utilizar paseos sin saldo.
+- ¿Por qué no pronosticar altas reales? Usuario no tiene fecha de registro y no se conoce cobertura histórica.
+- Con [1, 2, 3, 4, 5, 6], la media de entrenamiento es 3 y el error contra 6 es 3; la referencia con último valor previo (5) tiene error 1.
+- Con λ=1 y umbral 0, Poisson da P(X>0)=1−e⁻¹; la simulación usa unidades mensuales y capacidad hipotética.
+
+## Uso local
+
+En la raíz, ejecutar `php -S 127.0.0.1:8000 -t public public/index.php`, iniciar sesión como administrador y abrir `http://127.0.0.1:8000/admin/core`. No se modifican credenciales. Railway sigue fuera de servicio.
+
+## Pruebas aisladas en PowerShell
+
+Crear una copia nueva mediante SQLite backup y verificar su integridad. El chequeo de ruta efectiva es obligatorio antes de PHPUnit; las pruebas escriben únicamente datos sintéticos en la copia.
 
 ```powershell
 $env:CORE_TEST_DB = Join-Path (Resolve-Path var).Path ("core_test_" + [guid]::NewGuid().ToString('N') + ".db")
@@ -36,4 +49,4 @@ php bin/console debug:router app_admin_core
 Remove-Item Env:CORE_TEST_DB, Env:DATABASE_URL
 ```
 
-La prueba verifica que la ruta efectiva de Doctrine coincide con la copia y no es la base original antes de consultar. Si la verificación falla, no ejecutar pruebas de integración. Las cuentas y datos locales no se publican. Railway permanece fuera de servicio; no se desplegó.
+La prueba valida también la ruta configurada antes de acceder. Nunca dirigirla a la base original ni a producción. El archivo de copia queda ignorado por Git.

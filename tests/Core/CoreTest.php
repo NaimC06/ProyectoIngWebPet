@@ -30,10 +30,51 @@ final class CoreTest extends TestCase
     {
         $s = (new Suscripcion())->setFechaInicio(new \DateTimeImmutable('2026-12-01'))->setFechaFin(new \DateTimeImmutable('2026-12-12'))->setPaseosIncluidos(0);
         self::assertTrue(CoreEngine::vigente($s, new \DateTimeImmutable('2026-12-12 23:59')));
-        self::assertFalse(CoreEngine::vigente($s, new \DateTimeImmutable('2026-12-13')));
+        self::assertFalse(CoreEngine::vigente($s, new \DateTimeImmutable('2026-12-13 12:00:00 UTC')));
         $s->setEstado('vencida');
         self::assertFalse(CoreEngine::vigente($s, new \DateTimeImmutable('2026-12-12')));
         self::assertFalse(CoreEngine::vigente(new Suscripcion(), new \DateTimeImmutable()));
+    }
+
+    public function testZonaYSaldos(): void
+    {
+        $suscripcion = (new Suscripcion())
+            ->setFechaInicio(new \DateTimeImmutable('2026-12-12'))
+            ->setFechaFin(new \DateTimeImmutable('2026-12-12'))
+            ->setPaseosIncluidos(1);
+        $inicio = new \DateTimeImmutable('2026-12-12 05:00:00 UTC');
+        $final = new \DateTimeImmutable('2026-12-13 04:59:59 UTC');
+        self::assertTrue($suscripcion->estaVigente($inicio));
+        self::assertTrue($suscripcion->estaVigente($final));
+        self::assertTrue($suscripcion->puedeUtilizarPaseos($final));
+        self::assertFalse($suscripcion->estaVigente(new \DateTimeImmutable('2026-12-13 05:00:00 UTC')));
+        self::assertFalse($suscripcion->estaVigente(new \DateTimeImmutable('2026-12-12 04:59:59 UTC')));
+        $suscripcion->setPaseosUtilizados(1);
+        self::assertTrue($suscripcion->estaVigente($final));
+        self::assertFalse($suscripcion->puedeUtilizarPaseos($final));
+        $suscripcion->setFechaInicio(new \DateTimeImmutable('2026-12-13'));
+        self::assertFalse($suscripcion->estaVigente($final));
+    }
+
+    public function testSeriesSinteticasYConvergencia(): void
+    {
+        $pronostico = new Pronostico();
+        $series = new \App\Core\Forecast\SeriesTemporales($pronostico);
+        $cero = array_fill_keys(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'], 0);
+        $resultado = $series->evaluar($cero, true)['pronostico'];
+        self::assertTrue($resultado['disponible']);
+        self::assertNull($resultado['variacion']);
+        self::assertEquals(0, $resultado['error']);
+        self::assertFalse($series->evaluar($cero, false)['pronostico']['disponible']);
+        $creciente = array_combine(array_keys($cero), [1, 2, 3, 4, 5, 6]);
+        $decreciente = array_combine(array_keys($cero), [6, 5, 4, 3, 2, 1]);
+        self::assertEqualsWithDelta(5, $pronostico->calcular($creciente)['variacion'], 1e-9);
+        self::assertLessThan(0, $pronostico->calcular($decreciente)['variacion']);
+        self::assertEqualsWithDelta(3, $pronostico->calcular($creciente)['error'], 1e-9);
+        self::assertEqualsWithDelta(1, $pronostico->calcular($creciente)['errorReferencia'], 1e-9);
+        $teorica = (new Probabilidad())->excederPoisson(5, 6);
+        $simulada = (new Simulacion())->ejecutar(5, 6, 10000, 42)['probabilidadExceso'];
+        self::assertEqualsWithDelta($teorica, $simulada, 0.025);
     }
 
     public function testProbabilidades(): void
@@ -94,10 +135,36 @@ final class CoreTest extends TestCase
         self::assertEquals(0, $s->ejecutar(0, 0, 100)['p95']);
     }
 
+    public function testSimulacionMediaNoFinita(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new Simulacion())->ejecutar(INF, 3);
+    }
+
+    public function testPronosticoNoAceptaInfinitoNiSerieDesordenada(): void
+    {
+        $modelo = new Pronostico();
+        $serie = ['2026-01' => 1, '2026-02' => 1, '2026-03' => 1, '2026-04' => 1, '2026-05' => 1, '2026-06' => INF];
+        self::assertFalse($modelo->calcular($serie)['disponible']);
+        $serie['2026-06'] = 1;
+        self::assertFalse($modelo->calcular(array_reverse($serie, true))['disponible']);
+    }
+
     public function testLimiteSimulacion(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         (new Simulacion())->ejecutar(4, 2, 10001);
+    }
+
+    public function testAlertasFechasFuturasYDenominador(): void
+    {
+        $hoy = new \DateTimeImmutable('2026-12-12');
+        $futura = (new Suscripcion())->setUsuario(new Usuario())->setPlan(new Plan())
+            ->setFechaInicio($hoy->modify('+1 day'))->setFechaFin($hoy->modify('+5 days'));
+        $riesgos = new Riesgos();
+        self::assertContains('DATOS_INCONSISTENTES', array_column($riesgos->suscripcion($futura, $hoy, false), 'codigo'));
+        $alertas = $riesgos->globales(0, 2, 5, [], $hoy, 'período');
+        self::assertSame('5', $alertas[0]['denominador']);
     }
 
     public function testRiesgosYUmbrales(): void
