@@ -28,6 +28,11 @@ final class ServidorDemoTest extends TestCase
         $requete->bindValue(':email', 'cliente1@core-demo.test');
         $requete->execute();
         self::assertSame(1, $sortie->changes());
+        $meta = $sortie->querySingle('SELECT * FROM core_demo_meta LIMIT 1', true);
+        $clientes = $sortie->querySingle("SELECT count(*) FROM usuario WHERE roles LIKE '%ROLE_CLIENTE%'");
+        $suscripciones = $sortie->querySingle('SELECT count(*) FROM suscripcion');
+        $paseos = $sortie->querySingle('SELECT count(*) FROM paseo');
+        $historicas = $sortie->querySingle("SELECT count(*) FROM suscripcion WHERE substr(fecha_inicio, 1, 7) BETWEEN '".$sortie->escapeString($meta['mes_desde'])."' AND '".$sortie->escapeString($meta['mes_hasta'])."'");
         $sortie->close();
         $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
         self::assertIsResource($socket);
@@ -66,9 +71,10 @@ final class ServidorDemoTest extends TestCase
             $client->request('GET', $url.'/admin/core');
             self::assertSame(200, $client->getResponse()->getStatusCode());
             self::assertStringContainsString('ESCENARIO SINTÉTICO. DATOS PRECARGADOS', $client->getResponse()->getContent());
-            foreach (['Clientes 60, suscripciones 136, paseos 375', '15 meses cerrados, 120 inicios', 'Serie sintética mensual de clientes', 'Serie sintética mensual de suscripciones', 'Serie sintética mensual de paseos', '30/60/90 días', 'Riesgos y calidad', 'Estados y frecuencias', 'Poisson y Monte Carlo'] as $texte) {
+            foreach (["Clientes $clientes, suscripciones $suscripciones, paseos $paseos", $meta['meses']." meses cerrados, $historicas inicios", 'Serie sintética mensual de clientes', 'Serie sintética mensual de suscripciones', 'Serie sintética mensual de paseos', '30/60/90 días', 'Riesgos y calidad', 'Estados y frecuencias', 'Poisson y Monte Carlo', 'Cómo leer este panel', 'Diferencia absoluta'] as $texte) {
                 self::assertStringContainsString($texte, $client->getResponse()->getContent());
             }
+            self::assertCount((int) $meta['meses'], $client->getCrawler()->filter('section[aria-label="Tendencias históricas"] article:first-child table tbody tr'));
             $puntosAntes = $client->getCrawler()->filter('svg[aria-label^="Serie sintética mensual de paseos"] polyline')->attr('points');
             $hoja = $client->getCrawler()->filter('link[href*="core-analytics"]')->attr('href');
             $client->request('GET', $url.$hoja);

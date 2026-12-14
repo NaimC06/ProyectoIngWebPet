@@ -146,6 +146,8 @@ php -S 127.0.0.1:8000 -t public public/index.php
 
 ### Panel analítico
 
+Para preparar una exposición de cinco minutos y repasar fórmulas, límites y preguntas frecuentes, consulte la [guía para exponer el Core](docs/CORE_EXPLICADO_PARA_EXPONER.md).
+
 El menú administrativo reúne tres vistas: **Core analítico** muestra indicadores actuales, tendencias sintéticas verificadas, escenarios y operación; **Reportes** filtra paseos por mes; **Riesgos** presenta las alertas del mismo motor y permite filtrarlas por nivel y categoría. En Reportes los clientes con plan son una foto actual, no una cifra del mes seleccionado. La cancelación observada divide cancelados entre paseos cerrados; un denominador vacío se muestra como «Sin datos».
 
 Las series DEMO excluyen los ciclos posteriores al historial cerrado. Los pronósticos son promedios mensuales y su sensibilidad ±20 % no es un intervalo de confianza; Poisson y Monte Carlo usan una capacidad hipotética, no medida. En REAL no se muestran proyecciones si no se puede verificar la cobertura. Los gráficos SVG y tablas alternativas se renderizan desde los valores del servidor sin CDN ni JavaScript adicional; los componentes están en `templates/admin/_analytics_*.html.twig` y sus estilos en `assets/styles/core-analytics.css`.

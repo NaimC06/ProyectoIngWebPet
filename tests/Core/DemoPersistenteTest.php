@@ -3,6 +3,7 @@
 namespace App\Tests\Core;
 
 use App\Core\Demo\OrigenDemo;
+use App\Core\CoreEngine;
 use App\Core\Forecast\Pronostico;
 use App\Core\Forecast\SeriesTemporales;
 use App\Repository\UsuarioRepository;
@@ -56,11 +57,39 @@ final class DemoPersistenteTest extends WebTestCase
         $admin = $repo->findOneBy(['email' => 'admin@core-demo.test']);
         self::assertNotNull($admin);
         $client->loginUser($admin);
+        $motor = static::getContainer()->get(CoreEngine::class);
+        $foto = $motor->calcular();
+        $zona = new \DateTimeZone('America/Guayaquil');
+        $inicio = new \DateTimeImmutable('2026-07-18 00:00:00', $zona);
+        $fin = new \DateTimeImmutable('2026-11-18 23:59:59.999999', $zona);
+        $filtrado = $motor->calcular($inicio, $fin);
+        $resultadoSql = $conexion->fetchAssociative("SELECT count(*) AS total, sum(estado = 'cancelado') AS cancelados FROM paseo WHERE date(datetime(fecha_hora, '-5 hours')) BETWEEN ? AND ?", ['2026-07-18', '2026-11-18']);
+        self::assertSame((int) $resultadoSql['total'], $filtrado['totalPaseos']);
+        self::assertSame((int) $resultadoSql['cancelados'], $filtrado['estados']['cancelado']);
         $client->request('GET', '/admin/core');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('ESCENARIO SINTÉTICO. DATOS PRECARGADOS PARA DOCENCIA', $client->getResponse()->getContent());
         self::assertStringContainsString('Clientes '.$meta['clientes'].', suscripciones '.$meta['suscripciones'].', paseos '.$meta['paseos'], $client->getResponse()->getContent());
         self::assertStringContainsString('meses cerrados, '.$meta['historicas'].' inicios sintéticos', $client->getResponse()->getContent());
+        self::assertStringContainsString($foto['estados']['cancelado'].' cancelados / '.$foto['cerrados'].' cerrados', $client->getResponse()->getContent());
+        self::assertStringContainsString('Sin fechas se incluyen todos los paseos válidos', $client->getResponse()->getContent());
+        self::assertStringContainsString('no son clientes ni ventas reales', $client->getResponse()->getContent());
+        self::assertStringContainsString('no un intervalo de confianza', $client->getResponse()->getContent());
+        self::assertStringContainsString('de cada 100 meses hipotéticos', $client->getResponse()->getContent());
+        foreach ($series as $magnitud => $datos) {
+            self::assertCount(count($datos), $client->getCrawler()->filter('svg[aria-label^="Serie sintética mensual de '.$magnitud.'"] circle'));
+            self::assertStringContainsString('se registraron '.array_sum($datos), $client->getResponse()->getContent());
+        }
+        $client->request('GET', '/admin/core?desde=2026-07-18&hasta=2026-11-18');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('18/07/2026 a 18/11/2026', $client->getResponse()->getContent());
+        self::assertSelectorTextContains('.core-analytics__kpi:nth-child(5) strong', (string) $filtrado['totalPaseos']);
+        self::assertStringContainsString($filtrado['estados']['cancelado'].' cancelados / '.$filtrado['cerrados'].' cerrados', $client->getResponse()->getContent());
+        $client->request('GET', '/admin/core?desde=2100-01-01&hasta=2100-01-31');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.core-analytics__kpi:nth-child(6) strong', 'Sin datos suficientes');
+        $client->request('GET', '/admin/core');
+        self::assertResponseIsSuccessful();
         $dia = (new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil')))->format('Y-m-d');
         $vigentes = (int) $conexion->fetchOne("SELECT count(*) FROM suscripcion WHERE estado='activa' AND fecha_inicio<=? AND fecha_fin>=?", [$dia, $dia]);
         $unicos = (int) $conexion->fetchOne("SELECT count(DISTINCT usuario_id) FROM suscripcion WHERE estado='activa' AND fecha_inicio<=? AND fecha_fin>=?", [$dia, $dia]);
