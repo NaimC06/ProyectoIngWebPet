@@ -114,15 +114,19 @@ Comprobar los planes y clientes vigentes el 01/02/2027 sin cambiar el reloj (res
 py -c "import sqlite3; c=sqlite3.connect('file:var/core_demo.db?mode=ro',uri=True); q='select count(*),count(distinct usuario_id) from suscripcion where estado=? and fecha_inicio<=? and fecha_fin>=?'; print(c.execute(q,('activa','2027-02-01','2027-02-01')).fetchone())"
 ```
 
-Para entrar en modo DEMO, en PowerShell:
+### Comprobación rápida local
+
+Desde la raíz del proyecto, para entrar en modo DEMO en PowerShell (cambie el puerto si está ocupado):
 
 ```powershell
-$env:DATABASE_URL = 'sqlite:///%kernel.project_dir%/var/core_demo.db'
+$demo = (Resolve-Path 'var/core_demo.db').Path.Replace('\','/')
+$env:DATABASE_URL = 'sqlite:///' + $demo
 $env:CORE_DATA_MODE = 'demo'
-php -S 127.0.0.1:8000 -t public public/index.php
+$puerto = 8000
+php -S "127.0.0.1:$puerto" -t public public/index.php
 ```
 
-Abrir `http://127.0.0.1:8000/admin/core` e iniciar sesión con el administrador demo. Si se perdió la clave, detener el servidor y establecer una nueva solo en la base demo, sin mostrarla en el comando:
+Abrir `http://127.0.0.1:8000/` y `http://127.0.0.1:8000/admin/core` e iniciar sesión como `admin@core-demo.test`. La portada y el panel autenticado deben responder 200; sin sesión el panel redirige al login. Si se cambia el puerto, ajustar también las URL. En Windows, el proceso web puede heredar variables que no aparecen en `$_ENV` o `$_SERVER`: el arranque web incorpora `DATABASE_URL` y `CORE_DATA_MODE` desde el entorno antes de que Dotenv lea `.env.local`. La validación consulta `PRAGMA database_list` en la conexión abierta y exige un manifiesto sintético, además de rechazar la base real. Si aparece un 500 de aislamiento, detenga el servidor, compruebe ambas variables y arranque un proceso nuevo con el bloque anterior; no desactive la validación. Si se perdió la clave, detener el servidor y establecer una nueva solo en la base demo, sin mostrarla en el comando:
 
 ```powershell
 $claveSegura = Read-Host 'Nueva clave demo (mínimo 12 caracteres)' -AsSecureString
@@ -139,6 +143,12 @@ php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
 ## Comprobación y defensa
+
+### Panel analítico
+
+El menú administrativo reúne tres vistas: **Core analítico** muestra indicadores actuales, tendencias sintéticas verificadas, escenarios y operación; **Reportes** filtra paseos por mes; **Riesgos** presenta las alertas del mismo motor y permite filtrarlas por nivel y categoría. En Reportes los clientes con plan son una foto actual, no una cifra del mes seleccionado. La cancelación observada divide cancelados entre paseos cerrados; un denominador vacío se muestra como «Sin datos».
+
+Las series DEMO excluyen los ciclos posteriores al historial cerrado. Los pronósticos son promedios mensuales y su sensibilidad ±20 % no es un intervalo de confianza; Poisson y Monte Carlo usan una capacidad hipotética, no medida. En REAL no se muestran proyecciones si no se puede verificar la cobertura. Los gráficos SVG y tablas alternativas se renderizan desde los valores del servidor sin CDN ni JavaScript adicional; los componentes están en `templates/admin/_analytics_*.html.twig` y sus estilos en `assets/styles/core-analytics.css`.
 
 La [guía de defensa](docs/CORE_DEFENSA.md) explica el generador, la procedencia, las consultas para comprobar cifras y los pasos de una demostración de cinco minutos. Los inicios de planes no son ventas; la fecha de paseo completado es la fecha programada. Poisson, Monte Carlo y el umbral de capacidad son supuestos académicos, no predicciones validadas.
 

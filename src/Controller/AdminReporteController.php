@@ -2,12 +2,7 @@
 
 namespace App\Controller;
 
-use App\Repository\PaseoRepository;
-use App\Repository\PlanRepository;
-use App\Repository\SuscripcionRepository;
-use App\Repository\UsuarioRepository;
-use App\Repository\PerroRepository;
-use App\Service\AnalisisService;
+use App\Core\CoreEngine;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,26 +12,21 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_ADMIN')]
 final class AdminReporteController extends AbstractController
 {
-    public function __construct(
-        private readonly AnalisisService $analisis,
-        private readonly UsuarioRepository $usuarios,
-        private readonly PlanRepository $planes,
-        private readonly SuscripcionRepository $suscripciones,
-        private readonly PaseoRepository $paseos,
-        private readonly PerroRepository $perros
-    ) {
-    }
-
     #[Route('/admin/reportes', name: 'app_admin_reportes', methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(Request $request, CoreEngine $engine): Response
     {
-        $mes = sprintf('%02d', max(1, min(12, $request->query->getInt('mes', (int) date('m')))));
-        $anio = $request->query->getInt('anio', (int) date('Y'));
-
-        $reporte = $this->analisis->obtenerReporteCompleto($mes, $anio);
-
+        $hoy = new \DateTimeImmutable('now', new \DateTimeZone('America/Guayaquil'));
+        $mes = $request->query->all()['mes'] ?? $hoy->format('m');
+        $anio = $request->query->all()['anio'] ?? $hoy->format('Y');
+        if (!is_string($mes) || !is_string($anio) || !preg_match('/^(?:0?[1-9]|1[0-2])$/D', $mes)
+            || !preg_match('/^(?:19|20|21)\d{2}$/D', $anio)) {
+            return new Response('Mes o año inválido.', 400);
+        }
+        $mes = sprintf('%02d', (int) $mes);
+        $inicio = new \DateTimeImmutable("$anio-$mes-01 00:00:00", new \DateTimeZone('America/Guayaquil'));
+        $fin = $inicio->modify('first day of next month')->modify('-1 microsecond');
         return $this->render('admin/reportes.html.twig', [
-            'reporte' => $reporte,
+            'core' => $engine->calcular($inicio, $fin),
             'mes_actual' => $mes,
             'anio_actual' => $anio,
         ]);

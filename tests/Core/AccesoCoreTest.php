@@ -18,19 +18,31 @@ final class AccesoCoreTest extends WebTestCase
     {
         $esperada = getenv('CORE_TEST_DB');
         $original = realpath(dirname(__DIR__, 2).'/var/data.db');
+        $demo = realpath(dirname(__DIR__, 2).'/var/core_demo.db');
         $parametros = static::getContainer()->get(EntityManagerInterface::class)->getConnection()->getParams();
         $efectiva = isset($parametros['path']) ? realpath($parametros['path']) : false;
-        if (!$esperada || !realpath($esperada) || !$efectiva || $efectiva !== realpath($esperada) || $efectiva === $original) {
+        if (!$esperada || !realpath($esperada) || !$efectiva || $efectiva !== realpath($esperada) || in_array($efectiva, [$original, $demo], true)) {
             self::fail('La prueba requiere CORE_TEST_DB y una copia SQLite aislada coincidente con DATABASE_URL.');
         }
+        $bases = static::getContainer()->get(EntityManagerInterface::class)->getConnection()->fetchAllAssociative('PRAGMA database_list');
+        self::assertSame($efectiva, realpath($bases[0]['file']));
     }
 
     public function testAccesoYDashboard(): void
     {
         $client = static::createClient();
         $this->comprobarBaseAislada();
+        $client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('<?php', $client->getResponse()->getContent());
+        $client->request('GET', '/login');
+        self::assertResponseIsSuccessful();
         $client->request('GET', '/admin/core');
-        self::assertResponseRedirects();
+        self::assertResponseRedirects('/login');
+        foreach (['/admin/reportes', '/admin/riesgos'] as $ruta) {
+            $client->request('GET', $ruta);
+            self::assertResponseRedirects('/login');
+        }
         $em = static::getContainer()->get(EntityManagerInterface::class);
         $sufijo = bin2hex(random_bytes(8));
         $admin = (new Usuario())->setNombre('Admin test')->setEmail("admin-$sufijo@example.test")
@@ -53,6 +65,12 @@ final class AccesoCoreTest extends WebTestCase
         self::assertSelectorTextContains('h2', 'Indicadores observados');
         self::assertStringNotContainsString('ESCENARIO SINTÉTICO. DATOS PRECARGADOS', $client->getResponse()->getContent());
         self::assertStringContainsString('Inicios de suscripciones', $client->getResponse()->getContent());
+        self::assertStringContainsString('las proyecciones reales se mantienen indisponibles', $client->getResponse()->getContent());
+        foreach (['/admin/reportes', '/admin/riesgos'] as $ruta) {
+            $client->request('GET', $ruta);
+            self::assertResponseIsSuccessful();
+            self::assertStringContainsString('REAL', $client->getResponse()->getContent());
+        }
         $client->request('GET', '/admin');
         self::assertResponseIsSuccessful();
         $filas = $client->getCrawler()->filter('.admin-pending__row')->each(fn ($n) => trim($n->text()));
@@ -65,6 +83,10 @@ final class AccesoCoreTest extends WebTestCase
         $client->loginUser($cliente);
         $client->request('GET', '/admin/core');
         self::assertResponseStatusCodeSame(403);
+        foreach (['/admin/reportes', '/admin/riesgos'] as $ruta) {
+            $client->request('GET', $ruta);
+            self::assertResponseStatusCodeSame(403);
+        }
     }
 
     public function testFormularioDineroUsaDolares(): void

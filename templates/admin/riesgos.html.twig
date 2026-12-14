@@ -1,9 +1,19 @@
 {% extends 'admin/base.html.twig' %}
 {% block title %}Riesgos | Pet Concierge{% endblock %}
 {% block admin_content %}
-<div class="pet-module"><a class="pet-module__back" href="{{ path('app_admin_dashboard') }}">← Dashboard</a>
-<header class="pet-module__heading"><div><span class="pet-module__eyebrow">CORE ESTADÍSTICO</span><h1>⚠️ Indicadores de riesgo</h1><p>Alertas informativas basadas en suscripciones y clientes.</p></div></header>
-<section class="pet-module__card"><div class="users-admin__table-wrapper"><table class="users-admin__table"><thead><tr><th>Indicador</th><th>Cantidad</th><th>Nivel</th></tr></thead><tbody>
-{% for clave, riesgo in riesgos %}<tr><td>{{ riesgo.descripcion }}</td><td>{{ riesgo.valor }}</td><td>{{ riesgo.nivel|capitalize }}</td></tr>{% else %}<tr><td colspan="3">No hay indicadores disponibles.</td></tr>{% endfor %}
-</tbody></table></div></section></div>
+<div class="core-analytics">
+    {% include 'admin/_analytics_header.html.twig' with {titulo:'Centro de riesgos', descripcion:'Alertas basadas en reglas de negocio académicas, no predicciones calibradas.'} %}
+    <div class="core-analytics__section-title"><div><span class="core-analytics__eyebrow">DIAGNÓSTICO ACTUAL</span><h2>Resumen de alertas</h2></div><span>Se cuentan alertas, no personas afectadas</span></div>
+    <section class="core-analytics__kpis core-analytics__kpis--four" aria-label="Alertas por severidad">
+        <article class="core-analytics__kpi"><span>Total de alertas</span><strong>{{ core.alertas|length }}</strong><small>Reglas activadas</small></article>
+        <article class="core-analytics__kpi core-analytics__kpi--high"><span>Alta</span><strong>{{ niveles.alto }}</strong><small>Revisión prioritaria</small></article>
+        <article class="core-analytics__kpi core-analytics__kpi--medium"><span>Media</span><strong>{{ niveles.medio }}</strong><small>Requieren seguimiento</small></article>
+        <article class="core-analytics__kpi"><span>Baja</span><strong>{{ niveles.bajo }}</strong><small>Seguimiento informativo</small></article>
+    </section>
+    <section class="core-analytics__card"><h2>Alertas por categoría</h2><p>Cada barra cuenta alertas. Una alerta global puede representar un grupo de clientes.</p>{% include 'admin/_analytics_bars.html.twig' with {valores:categorias, etiqueta:'Número de alertas por categoría'} %}</section>
+    <form class="core-analytics__filter" method="get"><div><strong>Explorar alertas</strong><p>Filtra el diagnóstico sin cambiar las reglas del Core.</p></div><label>Severidad<select name="nivel"><option value="">Todas</option>{% for n, cantidad in niveles %}<option value="{{ n }}" {{ nivel == n ? 'selected' : '' }}>{{ n|capitalize }} ({{ cantidad }})</option>{% endfor %}</select></label><label>Tipo<select name="tipo"><option value="">Todos</option>{% for categoria, cantidad in categorias %}<option value="{{ categoria }}" {{ tipo == categoria ? 'selected' : '' }}>{{ categoria|replace({'_':' '}) }} ({{ cantidad }})</option>{% endfor %}</select></label><button type="submit">Filtrar</button><a href="{{ path('app_admin_riesgos') }}">Limpiar</a></form>
+    <section class="core-analytics__card"><h2>Detalle de alertas</h2><p>La carga asignada no representa capacidad disponible. Las cancelaciones se alertan por encima del 30 % con al menos cinco paseos cerrados.</p>
+        {% for alerta in alertas %}<details class="core-analytics__alert"><summary><span class="core-analytics__severity core-analytics__severity--{{ alerta.nivel }}">{{ alerta.nivel|upper }}</span><strong>{{ alerta.codigo|replace({'_':' '}) }}</strong><span>{{ alerta.explicacion }}</span></summary><dl><div><dt>Evidencia</dt><dd>{{ alerta.evidencia }}</dd></div><div><dt>Fecha</dt><dd>{{ alerta.fecha }}</dd></div><div><dt>Umbral</dt><dd>{{ alerta.umbral }}</dd></div><div><dt>Denominador</dt><dd>{{ alerta.denominador }}</dd></div><div><dt>Acción recomendada</dt><dd>{{ alerta.accion }}</dd></div></dl></details>{% else %}<p class="core-analytics__empty">No hay alertas para los filtros seleccionados.</p>{% endfor %}
+    </section>
+</div>
 {% endblock %}

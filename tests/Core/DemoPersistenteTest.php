@@ -12,6 +12,13 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class DemoPersistenteTest extends WebTestCase
 {
+    public function testArchivoOrigenEsPHPAutocargable(): void
+    {
+        $archivo = dirname(__DIR__, 2).'/src/Core/Demo/OrigenDemo.php';
+        self::assertStringStartsWith('<?php', file_get_contents($archivo));
+        self::assertTrue(class_exists(OrigenDemo::class));
+    }
+
     #[RunInSeparateProcess]
     public function testDemoPersistenteYAcceso(): void
     {
@@ -29,6 +36,8 @@ final class DemoPersistenteTest extends WebTestCase
         $client = static::createClient();
         $conexion = static::getContainer()->get(Connection::class);
         self::assertSame(realpath($ruta), realpath($conexion->getParams()['path']));
+        $bases = $conexion->fetchAllAssociative('PRAGMA database_list');
+        self::assertSame(realpath($ruta), realpath($bases[0]['file']));
         $origen = static::getContainer()->get(OrigenDemo::class);
         $meta = $origen->verificar();
         self::assertSame('synthetic', $meta['tipo']);

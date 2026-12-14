@@ -1,5 +1,7 @@
 {% extends "base.html.twig" %}
 
+{% block stylesheets %}{{ parent() }}<link rel="stylesheet" href="{{ asset('styles/core-analytics.css') }}">{% endblock %}
+
 {% block body %}
 <div class="admin-shell">
 
@@ -95,7 +97,7 @@
                     CORE ANALÍTICO
                 </span>
 
-                <a class="admin-nav__item" href="{{ path("app_admin_core") }}"><span>📊</span> Core analítico</a>
+                <a class="admin-nav__item {% if app.request.attributes.get('_route') == 'app_admin_core' %}admin-nav__item--active{% endif %}" href="{{ path("app_admin_core") }}"><span>📊</span> Core analítico</a>
 
                 <a
                     class="admin-nav__item {% if app.request.attributes.get("_route") == "app_admin_reportes" %}admin-nav__item--active{% endif %}"

@@ -1,15 +1,20 @@
 {% extends 'admin/base.html.twig' %}
 {% block title %}Reportes | Pet Concierge{% endblock %}
 {% block admin_content %}
-<div class="pet-module"><a class="pet-module__back" href="{{ path('app_admin_dashboard') }}">← Dashboard</a>
-<header class="pet-module__heading"><div><span class="pet-module__eyebrow">CORE ESTADÍSTICO</span><h1>📈 Reportes</h1><p>Resultados calculados a partir de los paseos registrados.</p></div></header>
-<section class="pet-module__card">
-<form method="get" action="{{ path('app_admin_reportes') }}"><label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes_actual }}"></label> <label>Año <input type="number" name="anio" min="2020" max="2100" value="{{ anio_actual }}"></label> <button class="pet-module__button" type="submit">Filtrar</button></form>
-<hr><p><strong>Periodo:</strong> {{ mes_actual }}/{{ anio_actual }}</p><p><strong>Total de paseos:</strong> {{ reporte.total }}</p>
-<p><strong>Clientes con plan:</strong> {{ reporte.usuariosConPlan }} · <strong>Sin plan:</strong> {{ reporte.usuariosSinPlan }}</p>
-<h2>Paseos por estado</h2>
-<div class="users-admin__table-wrapper"><table class="users-admin__table"><thead><tr><th>Estado</th><th>Cantidad</th></tr></thead><tbody>
-{% for estado, total in reporte.porEstados %}<tr><td>{{ estado|capitalize }}</td><td>{{ total }}</td></tr>{% else %}<tr><td colspan="2">No hay datos.</td></tr>{% endfor %}
-</tbody></table></div>
-</section></div>
+<div class="core-analytics">
+    {% include 'admin/_analytics_header.html.twig' with {titulo:'Reportes', descripcion:'Explora los paseos registrados en un mes y sus estados.'} %}
+    <form class="core-analytics__filter" method="get"><div><strong>Selecciona un período</strong><p>El mes filtra solo paseos; clientes y suscripciones son la foto actual.</p></div><label>Mes<input type="number" name="mes" min="1" max="12" required value="{{ mes_actual }}"></label><label>Año<input type="number" name="anio" min="1900" max="2199" required value="{{ anio_actual }}"></label><button type="submit">Ver reporte</button></form>
+    <div class="core-analytics__section-title"><div><span class="core-analytics__eyebrow">PERÍODO {{ mes_actual }}/{{ anio_actual }}</span><h2>Resumen de paseos</h2></div><span>Fecha programada del paseo</span></div>
+    <section class="core-analytics__kpis" aria-label="Indicadores del mes">
+        <article class="core-analytics__kpi"><span>Paseos del mes</span><strong>{{ core.totalPaseos }}</strong><small>Todos los estados</small></article>
+        <article class="core-analytics__kpi"><span>Completados</span><strong>{{ core.estados.completado }}</strong><small>En el mes seleccionado</small></article>
+        <article class="core-analytics__kpi"><span>Cancelados</span><strong>{{ core.estados.cancelado }}</strong><small>En el mes seleccionado</small></article>
+        <article class="core-analytics__kpi"><span>Programados</span><strong>{{ core.estados.programado }}</strong><small>En el mes seleccionado</small></article>
+        <article class="core-analytics__kpi"><span>En curso</span><strong>{{ core.estados.en_curso }}</strong><small>En el mes seleccionado</small></article>
+        <article class="core-analytics__kpi"><span>Cancelación observada</span><strong>{{ core.cancelacion is null ? 'Sin datos' : (100 * core.cancelacion)|number_format(1, ',', '.') ~ ' %' }}</strong><small>{{ core.estados.cancelado }} / {{ core.cerrados }} cerrados</small></article>
+    </section>
+    <section class="core-analytics__grid"><article class="core-analytics__card"><h2>Paseos por estado</h2><p>Cantidad de paseos del mes · N = {{ core.totalPaseos }}</p>{% if core.totalPaseos %}{% include 'admin/_analytics_bars.html.twig' with {valores:core.estados, etiqueta:'Paseos del mes por estado'} %}{% else %}<p class="core-analytics__empty">No hay paseos registrados en este mes.</p>{% endif %}<details><summary>Ver datos tabulados</summary><div class="core-analytics__table-wrap"><table><thead><tr><th scope="col">Estado</th><th scope="col">Paseos</th></tr></thead><tbody>{% for estado, total in core.estados %}<tr><td>{{ estado|replace({'_':' '})|capitalize }}</td><td>{{ total }}</td></tr>{% endfor %}</tbody></table></div></details></article>
+        <article class="core-analytics__card"><h2>Lectura del resultado</h2>{% if core.totalPaseos %}<p>Se registraron {{ core.totalPaseos }} paseos en el mes: {{ core.estados.completado }} completados y {{ core.estados.cancelado }} cancelados.</p><p>{% if core.cancelacion is null %}No hay paseos cerrados para calcular una frecuencia de cancelación.{% else %}La cancelación observada es {{ (100 * core.cancelacion)|number_format(1, ',', '.') }} % sobre {{ core.cerrados }} paseos cerrados; describe el período y no predice el futuro.{% endif %}</p>{% else %}<p>No hay paseos para el período elegido. El indicador de cancelación no está disponible.</p>{% endif %}<div class="core-analytics__callout"><strong>Foto actual</strong><p>{{ core.clientesVigentes }} clientes con plan vigente · {{ core.sinPlan }} sin plan vigente. Estas cifras no corresponden al mes seleccionado.</p></div></article>
+    </section>
+</div>
 {% endblock %}

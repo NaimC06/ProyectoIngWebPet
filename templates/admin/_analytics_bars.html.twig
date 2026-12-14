@@ -1,0 +1,6 @@
+<div class="core-analytics__bars" role="img" aria-label="{{ etiqueta }}">
+    {% set maximo = valores is empty ? 0 : max(valores) %}
+    {% for nombre, cantidad in valores %}
+        <div class="core-analytics__bar-row"><div class="core-analytics__bar-label"><span>{{ nombre|replace({'_':' '})|capitalize }}</span><strong>{{ cantidad }}</strong></div><div class="core-analytics__track"><div class="core-analytics__fill" style="width: {{ maximo ? (100 * cantidad / maximo)|round(2) : 0 }}%"></div></div></div>
+    {% else %}<p class="core-analytics__empty">Sin datos para mostrar.</p>{% endfor %}
+</div>
