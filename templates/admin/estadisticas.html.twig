@@ -53,7 +53,7 @@
 
 <section class="admin-dashboard__stats">
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="usuarios">
         <span class="admin-stat__icon">
             👥
         </span>
@@ -71,7 +71,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="clientes">
         <span class="admin-stat__icon">
             🐶
         </span>
@@ -90,7 +90,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="paseadores">
         <span class="admin-stat__icon">
             🐾
         </span>
@@ -109,7 +109,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="perros">
         <span class="admin-stat__icon">
             🐕
         </span>
@@ -127,7 +127,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="clientes_con_plan">
         <span class="admin-stat__icon">
             📋
         </span>
@@ -145,7 +145,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="suscripciones">
         <span class="admin-stat__icon">
             📅
         </span>
@@ -163,7 +163,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="programados">
         <span class="admin-stat__icon">
             📅
         </span>
@@ -181,7 +181,7 @@
         </span>
     </article>
 
-    <article class="admin-stat">
+    <article class="admin-stat" data-indicador="completados">
         <span class="admin-stat__icon">
             ✅
         </span>
@@ -200,6 +200,24 @@
     </article>
 
 </section>
+
+<script>
+    fetch('{{ path('app_admin_api_resumen_general') }}')
+        .then(respuesta => {
+            if (!respuesta.ok) throw new Error('No se pudo obtener el resumen');
+            return respuesta.json();
+        })
+        .then(indicadores => {
+            indicadores.forEach(indicador => {
+                const tarjeta = document.querySelector('[data-indicador="' + indicador.id + '"]');
+                if (tarjeta) {
+                    tarjeta.querySelector('.admin-stat__value').textContent = indicador.valor;
+                    tarjeta.querySelector('.admin-stat__detail').textContent = indicador.detalle;
+                }
+            });
+        })
+        .catch(error => console.error(error));
+</script>
 
 <div class="admin-dashboard__section-heading">
     <h2>Estadísticas financieras</h2>

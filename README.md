@@ -144,6 +144,19 @@ php -S 127.0.0.1:8000 -t public public/index.php
 
 ## Comprobación y defensa
 
+### Demo efímera en Render Free con Docker
+
+El `Dockerfile` prepara PHP 8.4, Apache y los recursos de AssetMapper. En Render cree un **Web Service** con entorno **Docker** y plan Free. Configure en Environment, sin subir valores al repositorio:
+
+- `APP_SECRET`: cadena aleatoria privada de al menos 32 caracteres.
+- `CORE_DEMO_PASSWORD`: contraseña privada de al menos 12 caracteres para `admin@core-demo.test`.
+
+El contenedor fija `APP_ENV=prod`, `APP_DEBUG=0`, `CORE_DATA_MODE=demo` y `DATABASE_URL=sqlite:////app/var/core_demo.db`; no apunte estas variables a la base local. Render asigna `PORT` automáticamente. El arranque genera la base sintética si no existe y verifica el manifiesto y la conexión; nunca copia la base local. Se crea el historial demo original, no las renovaciones locales específicas del 2026–2027. La clave solo se aplica al crear una demo nueva; cambiar la variable no modifica una demo existente.
+
+**Esta demo no tiene persistencia en Render Free:** la base, los cambios, los archivos subidos y las sesiones se pierden al suspender o reiniciar el servicio. En el siguiente arranque se crea otra demo; no use información real. El servicio puede suspenderse tras 15 minutos sin tráfico y tardar en despertar. Consulte [las limitaciones de Render Free](https://render.com/docs/free).
+
+Antes de exponerlo, revise los avisos de `composer audit --locked --no-dev` y actualice las dependencias afectadas con sus pruebas; confirme también HTTPS, cookies `Secure`, login y redirecciones en una instancia de prueba de Render. El contenedor confía solo en `X-Forwarded-Proto` de rangos privados explícitos; confirme que correspondan al proxy de entrada de su servicio antes de usarlo en público, y no habilite la confianza indiscriminada en `X-Forwarded-Host`. El contenedor exige cookies seguras; una prueba sobre HTTP local necesita un cliente de prueba que trate la cookie explícitamente. GitHub solo recibirá estos archivos cuando se haga commit y push; no suba SQLite, `.env.local` ni credenciales.
+
 ### Panel analítico
 
 Para preparar una exposición de cinco minutos y repasar fórmulas, límites y preguntas frecuentes, consulte la [guía para exponer el Core](docs/CORE_EXPLICADO_PARA_EXPONER.md).

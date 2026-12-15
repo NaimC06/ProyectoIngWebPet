@@ -39,6 +39,8 @@ final class AccesoCoreTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $client->request('GET', '/admin/core');
         self::assertResponseRedirects('/login');
+        $client->request('GET', '/admin/api/resumen');
+        self::assertResponseRedirects('/login');
         foreach (['/admin/reportes', '/admin/riesgos'] as $ruta) {
             $client->request('GET', $ruta);
             self::assertResponseRedirects('/login');
@@ -73,6 +75,19 @@ final class AccesoCoreTest extends WebTestCase
         }
         $client->request('GET', '/admin');
         self::assertResponseIsSuccessful();
+        $tarjetas = $client->getCrawler()->filter('.admin-dashboard__stats .admin-stat')->each(static fn ($tarjeta) => [
+            'id' => $tarjeta->attr('data-indicador'),
+            'titulo' => trim($tarjeta->filter('.admin-stat__label')->text()),
+            'valor' => (int) trim($tarjeta->filter('.admin-stat__value')->text()),
+            'detalle' => preg_replace('/\s+/u', ' ', trim($tarjeta->filter('.admin-stat__detail')->text())),
+        ]);
+        $client->request('GET', '/admin/api/resumen');
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/json');
+        $indicadores = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertCount(8, $indicadores);
+        self::assertSame($tarjetas, $indicadores);
+        $client->request('GET', '/admin');
         $filas = $client->getCrawler()->filter('.admin-pending__row')->each(fn ($n) => trim($n->text()));
         self::assertContains('En curso '.$enCurso, $filas);
         $client->request('GET', '/admin/planes');
@@ -81,6 +96,8 @@ final class AccesoCoreTest extends WebTestCase
         $client->request('GET', '/admin/core?desde=2026-12-13&hasta=2026-12-01');
         self::assertResponseStatusCodeSame(400);
         $client->loginUser($cliente);
+        $client->request('GET', '/admin/api/resumen');
+        self::assertResponseStatusCodeSame(403);
         $client->request('GET', '/admin/core');
         self::assertResponseStatusCodeSame(403);
         foreach (['/admin/reportes', '/admin/riesgos'] as $ruta) {

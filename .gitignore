@@ -21,7 +21,10 @@
 
 /node_modules/
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
+*.sqlite-*
+*.sqlite3-*
 /diagnostico-modulos.txt
 /README.respaldo-local.txt
