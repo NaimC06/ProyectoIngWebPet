@@ -3,10 +3,24 @@ set -eu
 
 cd /app
 
-if [ "${APP_ENV:-}" != prod ] || [ "${APP_DEBUG:-}" != 0 ] \
-    || [ "${CORE_DATA_MODE:-}" != demo ] \
-    || [ "${DATABASE_URL:-}" != 'sqlite:////app/var/core_demo.db' ]; then
-    echo 'Configuración inválida: este contenedor solo admite la demo aislada en producción.' >&2
+configuracion_valida=true
+if [ "${APP_ENV:-}" != prod ]; then
+    echo 'Configuración inválida: APP_ENV.' >&2
+    configuracion_valida=false
+fi
+if [ "${APP_DEBUG:-}" != 0 ]; then
+    echo 'Configuración inválida: APP_DEBUG.' >&2
+    configuracion_valida=false
+fi
+if [ "${CORE_DATA_MODE:-}" != demo ]; then
+    echo 'Configuración inválida: CORE_DATA_MODE.' >&2
+    configuracion_valida=false
+fi
+if [ "${DATABASE_URL:-}" != 'sqlite:////app/var/core_demo.db' ]; then
+    echo 'Configuración inválida: DATABASE_URL.' >&2
+    configuracion_valida=false
+fi
+if [ "$configuracion_valida" = false ]; then
     exit 1
 fi
 if [ -z "${APP_SECRET:-}" ] || [ -z "${CORE_DEMO_PASSWORD:-}" ] \
